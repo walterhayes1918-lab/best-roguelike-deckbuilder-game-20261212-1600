@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Dealer's Moon — a roguelike deckbuilder</title>
+<style>
+@font-face{font-family:Playfair;src:url(playfair.woff2) format('woff2');font-weight:400 900}
+@font-face{font-family:Inter;src:url(inter.woff2) format('woff2');font-weight:400 900}
+:root{--paper:#F7F3EC;--paper2:#EFE6D4;--ink:#1B1510;--brick:#B23A2E;--brick2:#8E2B21;--gold:#C99327;--teal:#2E6E6A;--mut:#6E6252;--line:#D8CBB2}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#14100C;font-family:Inter,system-ui,sans-serif;color:var(--ink);overflow:hidden}
+#wrap{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(1200px 700px at 50% 30%,#2A2118,#14100C 70%)}
+#stage{position:relative;width:1280px;height:720px;background:var(--paper);overflow:hidden;transform-origin:center center;box-shadow:0 30px 90px rgba(0,0,0,.65)}
+#stage:before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(27,21,16,.055) 1px,transparent 1.4px);background-size:7px 7px;pointer-events:none;z-index:40;mix-blend-mode:multiply}
+.moonbg{position:absolute;border-radius:50%;background:radial-gradient(circle at 38% 34%,#FDF9EE,#EADFC4 62%,#DECDA6);border:2px solid rgba(27,21,16,.16)}
+.sealines{position:absolute;left:0;right:0;bottom:196px;height:120px;opacity:.5;background:repeating-linear-gradient(to bottom,transparent 0 13px,rgba(46,110,106,.28) 13px 15px);mask-image:linear-gradient(to bottom,transparent,#000 30%,#000 75%,transparent)}
+h1,h2,.serif{font-family:Playfair,Georgia,serif}
+button{font-family:Inter,sans-serif;cursor:pointer}
+.btn{background:var(--ink);color:var(--paper);border:2px solid var(--ink);padding:12px 26px;font-weight:800;letter-spacing:.14em;font-size:14px;text-transform:uppercase;transition:.15s}
+.btn:hover{background:var(--brick);border-color:var(--brick);transform:translateY(-2px)}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn.ghost:hover{background:var(--ink);color:var(--paper)}
+.btn:disabled{opacity:.35;cursor:default;transform:none}
+/* top bar */
+#topbar{position:absolute;top:0;left:0;right:0;height:52px;background:var(--ink);color:var(--paper);display:flex;align-items:center;gap:22px;padding:0 20px;z-index:30}
+#topbar .ttl{font-family:Playfair,serif;font-weight:900;letter-spacing:.06em;font-size:19px;white-space:nowrap}
+#topbar .ttl b{color:var(--gold)}
+.stat{display:flex;align-items:center;gap:7px;font-weight:700;font-size:14px;white-space:nowrap}
+.stat small{color:#B9A98C;font-weight:600;letter-spacing:.1em;font-size:10px;text-transform:uppercase}
+.hpbar{width:150px;height:12px;border:1.5px solid #B9A98C;background:#33291D;position:relative}
+.hpbar i{position:absolute;inset:0;right:auto;background:linear-gradient(90deg,var(--brick),#D1543F)}
+#relics{display:flex;gap:6px;margin-left:auto}
+.relic{width:32px;height:32px;border:1.5px solid var(--gold);border-radius:50%;display:grid;place-items:center;font-size:16px;background:#2A2118;color:var(--gold)}
+.iconbtn{background:none;border:1.5px solid #6E6252;color:var(--paper);width:34px;height:34px;font-size:15px}
+.iconbtn:hover{border-color:var(--gold);color:var(--gold)}
+/* screens */
+.screen{position:absolute;inset:52px 0 0 0;display:none}
+.screen.on{display:block}
+/* title */
+#scr-title .moonbg{width:520px;height:520px;right:70px;top:-90px}
+#scr-title .inner{position:absolute;left:84px;top:64px;width:640px;z-index:2}
+.kicker{letter-spacing:.42em;font-size:12px;font-weight:800;color:var(--brick);text-transform:uppercase}
+#scr-title h1{font-size:96px;line-height:.94;font-weight:900;margin:14px 0 6px}
+#scr-title h1 em{color:var(--brick);font-style:italic}
+.rule{height:3px;background:var(--ink);width:120px;margin:20px 0}
+#scr-title p.lede{font-size:19px;line-height:1.55;max-width:560px;color:#3A3126}
+#scr-title p.lede b{color:var(--brick)}
+#scr-title .row{display:flex;gap:14px;margin-top:30px;align-items:center}
+.howto{position:absolute;right:64px;bottom:44px;width:430px;background:rgba(253,249,238,.92);border:2px solid var(--ink);padding:18px 22px;z-index:2;box-shadow:8px 8px 0 rgba(27,21,16,.9)}
+.howto h3{font-family:Playfair,serif;font-size:20px;margin-bottom:8px}
+.howto li{margin:6px 0 6px 18px;font-size:14.5px;line-height:1.45}
+.howto b{color:var(--brick)}
+.dealerart{position:absolute;right:150px;top:120px;width:340px;z-index:1}
+/* combat */
+#scr-combat .moonbg{width:430px;height:430px;right:120px;top:-120px}
+.fighter{position:absolute;bottom:252px;width:300px;text-align:center;z-index:3}
+#playerFig{left:86px}
+#enemyFig{right:96px;width:340px}
+.fighter svg{width:100%;height:300px;overflow:visible}
+#enemyFig svg{height:330px}
+.nameplate{display:inline-block;background:var(--ink);color:var(--paper);font-family:Playfair,serif;font-weight:800;font-size:19px;padding:5px 18px;letter-spacing:.04em;margin-top:-8px}
+.nameplate small{display:block;font-family:Inter,sans-serif;font-size:10px;letter-spacing:.3em;color:var(--gold);text-transform:uppercase}
+.ebar{width:250px;height:16px;border:2px solid var(--ink);background:#E4D8BE;margin:9px auto 0;position:relative}
+.ebar i{position:absolute;inset:0;right:auto;background:repeating-linear-gradient(45deg,var(--brick) 0 10px,var(--brick2) 10px 20px);transition:width .45s}
+.ebar span{position:absolute;inset:0;display:grid;place-items:center;font-weight:900;font-size:12.5px;color:var(--ink);text-shadow:0 1px 0 rgba(247,243,236,.85)}
+.chips{display:flex;gap:6px;justify-content:center;margin-top:7px;min-height:24px;flex-wrap:wrap}
+.chip{font-size:11.5px;font-weight:800;letter-spacing:.05em;border:1.5px solid var(--ink);padding:2px 9px;background:#FDF9EE}
+.chip.blk{background:var(--teal);color:#fff;border-color:var(--teal)}
+.chip.bad{background:var(--brick);color:#fff;border-color:var(--brick)}
+.chip.good{background:var(--gold);border-color:var(--gold);color:#241A05}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-9px) rotate(-1.2deg)}60%{transform:translateX(7px)}}
+@keyframes lunge{0%{transform:translateX(0)}40%{transform:translateX(46px) rotate(2deg)}100%{transform:translateX(0)}}
+@keyframes hurtflash{0%{filter:brightness(2.2) sepia(1) hue-rotate(-40deg)}100%{filter:none}}
+.shaking{animation:shake .38s}
+.lunging{animation:lunge .42s}
+.hurt{animation:hurtflash .4s}
+.floatnum{position:absolute;font-family:Playfair,serif;font-weight:900;font-size:44px;color:var(--brick);z-index:25;pointer-events:none;text-shadow:2px 2px 0 var(--paper);animation:floatup 1.05s forwards}
+.floatnum.good{color:var(--teal)}
+.floatnum.gold{color:var(--gold)}
+@keyframes floatup{0%{opacity:0;transform:translateY(14px) scale(.7)}18%{opacity:1;transform:translateY(0) scale(1.15)}100%{opacity:0;transform:translateY(-64px) scale(1)}}
+/* intent wheel */
+#wheelbox{position:absolute;left:50%;top:16px;transform:translateX(-50%);width:250px;text-align:center;z-index:6}
+#wheelwrap{position:relative;width:216px;height:216px;margin:0 auto}
+#wheelwrap .seg{position:absolute;width:62px;height:62px;margin:-31px;border-radius:50%;background:#FDF9EE;border:2px solid var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900}
+#wheelwrap .seg .ic{font-size:20px;line-height:1}
+#wheelwrap .seg .vl{font-size:13px}
+#wheelwrap .seg.atk{color:var(--brick)}
+#wheelwrap .seg.safe{color:var(--teal)}
+#wheelwrap .seg.buff{color:#9A6E14}
+#wheelring{position:absolute;inset:14px;border:2.5px solid var(--ink);border-radius:50%;background:radial-gradient(circle,#FDF9EE 0 52px,rgba(253,249,238,.35) 53px)}
+#wheelcenter{position:absolute;inset:52px;border-radius:50%;background:var(--ink);color:var(--paper);display:flex;flex-direction:column;align-items:center;justify-content:center;border:3px solid var(--gold);z-index:2;padding:6px}
+#wheelcenter .lab{font-size:9.5px;letter-spacing:.26em;color:var(--gold);font-weight:800}
+#wheelcenter .big{font-family:Playfair,serif;font-weight:900;font-size:21px;line-height:1.05}
+#wheelcenter .sub{font-size:11px;color:#D8CBB2;font-weight:700}
+#pointer{position:absolute;left:50%;top:-32px;transform:translateX(-50%);width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-top:22px solid var(--brick);z-index:5;filter:drop-shadow(0 2px 0 rgba(27,21,16,.35))}
+#wheelcap{margin-top:2px;font-size:11px;font-weight:900;letter-spacing:.22em;color:var(--brick)}
+#wheelcap small{display:block;color:var(--mut);letter-spacing:.06em;font-weight:700;margin-top:2px}
+/* hand */
+#handzone{position:absolute;left:0;right:0;bottom:0;height:232px;z-index:8;background:linear-gradient(to bottom,transparent,rgba(27,21,16,.14) 42%,rgba(27,21,16,.24));border-top:2px solid rgba(27,21,16,.25)}
+#log{position:absolute;left:50%;transform:translateX(-50%);bottom:224px;background:rgba(27,21,16,.92);color:#F1E7CF;font-size:14px;font-weight:600;padding:7px 20px;z-index:9;white-space:nowrap;max-width:900px}
+#log b{color:var(--gold)}
+#hand{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;justify-content:center;align-items:flex-end}
+.card{position:relative;width:150px;height:212px;background:linear-gradient(165deg,#FDF9EE,#F1E7CF);border:2.5px solid var(--ink);margin:0 1px;cursor:pointer;transition:transform .16s,box-shadow .16s;transform-origin:50% 115%;flex:none;box-shadow:0 6px 14px rgba(27,21,16,.28)}
+.card:before{content:"";position:absolute;inset:5px;border:1px solid var(--line);pointer-events:none}
+.card:hover{transform:translateY(-34px) rotate(0deg) scale(1.09)!important;z-index:20;box-shadow:0 22px 34px rgba(27,21,16,.4)}
+.card.unplayable{filter:saturate(.35) brightness(.92);cursor:default}
+.card.unplayable:hover{transform:translateY(-8px) scale(1.02)!important}
+.card .cost{position:absolute;left:-9px;top:-9px;width:40px;height:40px;border-radius:50%;background:var(--brick);color:#fff;border:2.5px solid var(--ink);display:grid;place-items:center;font-family:Playfair,serif;font-weight:900;font-size:21px;z-index:2}
+.card .cost.zero{background:var(--teal)}
+.card .cname{font-family:Playfair,serif;font-weight:900;font-size:16.5px;text-align:center;padding:12px 8px 4px;line-height:1.05;min-height:44px}
+.card .cart{height:74px;margin:2px 12px;border:1.5px solid var(--ink);display:grid;place-items:center;font-size:46px;background:radial-gradient(circle at 50% 40%,#FDF9EE,#EADFC4);position:relative;overflow:hidden}
+.card .cart:after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(27,21,16,.14) 1px,transparent 1.3px);background-size:6px 6px}
+.card .ctext{font-size:13px;line-height:1.34;text-align:center;padding:8px 11px 0;color:#33291D;font-weight:600}
+.card .ctext b{color:var(--brick)}
+.card .ctype{position:absolute;bottom:7px;left:0;right:0;text-align:center;font-size:9.5px;letter-spacing:.3em;font-weight:900;color:var(--mut);text-transform:uppercase}
+.card.atk .cart{color:var(--brick)} .card.skill .cart{color:var(--teal)} .card.power .cart{color:#9A6E14}
+.card .turntag{position:absolute;right:-6px;top:34px;background:var(--ink);color:var(--gold);font-size:10px;font-weight:900;padding:2px 7px;letter-spacing:.08em;z-index:2}
+.card.big{width:196px;height:274px;margin:0 14px}
+.card.big .cname{font-size:22px;min-height:54px}
+.card.big .cart{height:104px;font-size:62px}
+.card.big .ctext{font-size:15.5px}
+#energy{position:absolute;left:34px;bottom:44px;text-align:center;z-index:9}
+#energy .orb{width:92px;height:92px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#E8B34B,var(--gold) 55%,#9A6E14);border:3px solid var(--ink);display:grid;place-items:center;font-family:Playfair,serif;font-weight:900;font-size:36px;color:#241A05;box-shadow:0 10px 22px rgba(27,21,16,.35)}
+#energy small{display:block;margin-top:6px;font-weight:900;letter-spacing:.26em;font-size:10.5px}
+.pile{position:absolute;bottom:36px;text-align:center;z-index:9;cursor:pointer}
+.pile .stack{width:62px;height:86px;background:repeating-linear-gradient(45deg,var(--ink) 0 8px,#33291D 8px 16px);border:2.5px solid var(--ink);display:grid;place-items:center;color:var(--gold);font-family:Playfair,serif;font-size:26px;font-weight:900;box-shadow:4px 4px 0 rgba(27,21,16,.35)}
+.pile small{display:block;margin-top:5px;font-weight:900;letter-spacing:.18em;font-size:10px}
+#drawpile{left:150px}#discardpile{right:150px}
+#endturn{position:absolute;right:30px;bottom:150px;z-index:9;background:var(--brick);color:#fff;border:2.5px solid var(--ink);padding:17px 24px;font-weight:900;letter-spacing:.12em;font-size:16px;box-shadow:5px 5px 0 var(--ink);transition:.13s}
+#endturn:hover{transform:translate(-2px,-2px);box-shadow:7px 7px 0 var(--ink)}
+#endturn small{display:block;font-size:10px;letter-spacing:.2em;opacity:.85;margin-top:3px}
+/* map */
+#scr-map .moonbg{width:560px;height:560px;left:50%;margin-left:-280px;top:-300px}
+#scr-map h2{position:absolute;top:18px;left:0;right:0;text-align:center;font-size:38px;font-weight:900}
+#scr-map .sub{position:absolute;top:66px;left:0;right:0;text-align:center;color:var(--mut);font-weight:700;letter-spacing:.14em;font-size:12px;text-transform:uppercase}
+#mapsvg{position:absolute;left:50%;top:104px;transform:translateX(-50%)}
+.node{cursor:pointer}
+.node circle{fill:#FDF9EE;stroke:var(--ink);stroke-width:2.5}
+.node text{font-size:21px;text-anchor:middle;dominant-baseline:central;fill:var(--ink);font-weight:900;pointer-events:none}
+.node.avail circle{fill:var(--gold);stroke-width:3.5}
+.node.avail:hover circle{fill:var(--brick)}
+.node.avail:hover text{fill:#fff}
+.node.done circle{fill:var(--ink)} .node.done text{fill:var(--gold)}
+.node.locked{opacity:.42;cursor:default}
+.maplegend{position:absolute;bottom:22px;left:0;right:0;text-align:center;font-size:13px;font-weight:700;color:#4A3F30}
+.maplegend b{color:var(--brick)}
+/* choice screens */
+.choice{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding-top:44px;z-index:5}
+.choice h2{font-size:46px;font-weight:900}
+.choice .sub{color:var(--mut);font-weight:700;margin:8px 0 30px;font-size:16px}
+.choice .sub b{color:var(--brick)}
+.cardrow{display:flex;justify-content:center;align-items:flex-start}
+.panelrow{display:flex;gap:20px;justify-content:center}
+.panel{width:300px;background:#FDF9EE;border:2.5px solid var(--ink);padding:26px;cursor:pointer;box-shadow:7px 7px 0 rgba(27,21,16,.9);transition:.15s;text-align:center}
+.panel:hover{transform:translateY(-5px);box-shadow:10px 12px 0 rgba(178,58,46,.9)}
+.panel .pic{font-size:54px}
+.panel h3{font-family:Playfair,serif;font-size:25px;margin:10px 0 8px}
+.panel p{font-size:15px;line-height:1.5;color:#3A3126}
+.panel .price{margin-top:14px;font-weight:900;color:#9A6E14;font-size:17px}
+.deckgrid{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:1060px;max-height:430px;overflow:auto;padding:6px}
+.mini{width:128px;height:158px}
+.mini .cname{font-size:14.5px;min-height:36px;padding-top:9px}
+.mini .cart{height:48px;font-size:30px}
+.mini .ctext{font-size:11px;padding:5px 7px 0}
+.mini .cost{width:30px;height:30px;font-size:16px}
+/* overlay */
+#overlay{position:absolute;inset:0;background:rgba(20,16,12,.72);z-index:50;display:none;place-items:center}
+#overlay.on{display:grid}
+.sheet{background:var(--paper);border:3px solid var(--ink);box-shadow:12px 12px 0 rgba(0,0,0,.5);padding:34px 44px;max-width:1080px;max-height:640px;overflow:auto;text-align:center}
+.sheet h2{font-size:38px;font-weight:900;margin-bottom:10px}
+.sheet p{font-size:16px;line-height:1.55;color:#3A3126}
+#toast{position:absolute;left:50%;top:76px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:11px 26px;font-weight:800;z-index:60;display:none;letter-spacing:.04em}
+#toast b{color:var(--gold)}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+  <div id="topbar">
+    <div class="ttl">THE DEALER'S <b>MOON</b></div>
+    <div class="stat"><small>HP</small><div class="hpbar"><i id="tophpbar"></i></div><span id="tophp">60/60</span></div>
+    <div class="stat"><small>Gold</small><span id="topgold">◉ 0</span></div>
+    <div class="stat"><small>Deck</small><span id="topdeck">10</span></div>
+    <div class="stat"><small>Floor</small><span id="topfloor">—</span></div>
+    <div id="relics"></div>
+    <button class="iconbtn" id="mutebtn" title="Sound (M)">♪</button>
+    <button class="iconbtn" id="restartbtn" title="New run (R)">↻</button>
+  </div>
+  <div id="toast"></div>
+  <div id="fx"></div>
+  <div id="app"></div>
+  <div id="overlay"><div class="sheet" id="sheet"></div></div>
+</div></div>
+<script>
+'use strict';
+/* ============ seeded rng ============ */
+const qs=new URLSearchParams(location.search);
+let seed=(parseInt(qs.get('seed')||'0',10)||((Math.random()*1e9)|0))>>>0;
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let rng=mulberry(seed);
+const ri=(a,b)=>a+Math.floor(rng()*(b-a+1));
+const pick=arr=>arr[Math.floor(rng()*arr.length)];
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function fit(){const s=Math.min(innerWidth/1280,innerHeight/720);$('#stage').style.transform='scale('+s+')'}
+addEventListener('resize',fit);fit();
+/* ============ cards: data + one interpreter ============ */
+/* turn: how far THIS card turns the Moon Wheel when played (default +1).
+   still=0, ebb=-1, hook/fullmoon turn extra. That number is the game. */
+const CARDS={
+ cut:    {n:'Cutlass',      c:1,t:'atk',  g:'⚔',turn:1, txt:d=>'Deal <b>'+d+'</b> damage.', dmg:7,up:3},
+ wall:   {n:'Tidewall',     c:1,t:'skill',g:'≋',turn:1, txt:d=>'Gain <b>'+d+'</b> Block.', blk:6,up:3},
+ hook:   {n:'Moonhook',     c:1,t:'atk',  g:'☾',turn:2, txt:d=>'Deal <b>'+d+'</b> damage. Turns the wheel <b>twice</b>.', dmg:4,up:3},
+ harpoon:{n:'Harpoon',      c:2,t:'atk',  g:'†',turn:1, txt:d=>'Deal <b>'+d+'</b> damage.', dmg:14,up:5},
+ flurry: {n:'Gull Flurry',  c:1,t:'atk',  g:'∿',turn:1, txt:d=>'Deal <b>'+d+'</b> damage twice.', dmg:3,hits:2,up:1},
+ second: {n:'Second Tide',  c:1,t:'skill',g:'↻',turn:1, txt:d=>'Gain <b>'+d+'</b> Block. Draw 1 card.', blk:4,draw:1,up:3},
+ slack:  {n:'Slack Tide',   c:0,t:'skill',g:'○',turn:1, txt:()=>'Gain <b>1 Energy</b>. Exhaust.', energy:1,exhaust:1},
+ anchor: {n:'Iron Anchor',  c:2,t:'skill',g:'⚓',turn:1, txt:d=>'Gain <b>'+d+'</b> Block.', blk:14,up:5},
+ gaff:   {n:'Gaff Hook',    c:1,t:'atk',  g:'⌒',turn:1, txt:d=>'Deal <b>'+d+'</b> damage. Apply <b>2 Weak</b> (attacks -25%).', dmg:5,weak:2,up:3},
+ salt:   {n:'Salt Wounds',c:1,t:'atk', g:'✦',turn:1, txt:d=>'Deal <b>'+d+'</b> damage. Apply <b>2 Vulnerable</b> (+50% taken).', dmg:4,vuln:2,up:3},
+ ebb:    {n:'Ebb',          c:0,t:'skill',g:'←',turn:-1,txt:()=>'Turn the wheel <b>backwards</b>. Draw 1 card.', draw:1},
+ still:  {n:'Still Water',  c:1,t:'skill',g:'●',turn:0, txt:d=>'Gain <b>'+d+'</b> Block. The wheel <b>does not turn</b>.', blk:8,up:4},
+ fullmoon:{n:'Full Moon',   c:2,t:'atk',  g:'◉',turn:3, txt:d=>'Deal <b>'+d+'</b> damage. Turns the wheel <b>3 steps</b>.', dmg:9,up:4},
+ brine:  {n:'Brine Draught',c:1,t:'skill',g:'♨',turn:1, txt:d=>'Heal <b>'+d+'</b> HP. Exhaust.', heal:5,exhaust:1,up:3},
+ die:    {n:'Loaded Die',   c:1,t:'atk',  g:'⚄',turn:1, txt:d=>'Deal <b>'+d+'–'+(d+8)+'</b> damage.', dmg:4,rand:8,up:3},
+ barnacle:{n:'Barnacles',   c:1,t:'power',g:'✿',turn:1, txt:d=>'Gain <b>'+d+' Thorns</b> (reflect damage).', thorns:3,up:2},
+ hightide:{n:'High Tide',   c:1,t:'power',g:'▲',turn:1, txt:d=>'Gain <b>'+d+' Strength</b> (attacks +'+d+').', str:2,up:1},
+ jelly:  {n:'Jellysting',   c:1,t:'atk',  g:'♆',turn:1, txt:d=>'Deal <b>'+d+'</b> damage. Apply <b>4 Poison</b>.', dmg:3,poison:4,up:2},
+ read:   {n:'Read the Moon',c:0,t:'skill',g:'☽',turn:1, txt:d=>'Draw 1 card. Gain <b>'+d+'</b> Block.', draw:1,blk:2,up:2},
+ drown:  {n:'Drown',        c:3,t:'atk',  g:'▼',turn:1, txt:d=>'Deal <b>'+d+'</b> damage.', dmg:23,up:7},
+ breakwater:{n:'Breakwater',c:2,t:'skill',g:'▦',turn:1, txt:d=>'Gain <b>'+d+'</b> Block. Draw 1 card.', blk:10,draw:1,up:4},
+ riposte:{n:'Riposte',      c:1,t:'atk',  g:'↯',turn:1, txt:d=>'Deal <b>'+d+'</b> damage. Gain <b>4 Block</b>.', dmg:5,blk:4,up:3},
+};
+const REWARD_POOL=['harpoon','flurry','second','slack','anchor','gaff','salt','ebb','still','fullmoon','brine','die','barnacle','hightide','jelly','read','drown','breakwater','riposte'];
+const RELICS={
+ compass:{n:'Brass Compass',g:'✦',d:'Draw 1 extra card on the first turn of each fight.'},
+ heart:{n:'Salt Heart',g:'♥',d:'+12 Max HP, and heal 12.'},
+ coin:{n:'Moon Coin',g:'◉',d:'Gain 40 gold now. Shop prices -20%.'},
+ anchorR:{n:'Iron Anchor',g:'⚓',d:'Start each fight with 9 Block.'},
+ hookR:{n:'Lucky Hook',g:'☾',d:'The first card you play each fight does not turn the wheel.'},
+ barnR:{n:'Barnacle Charm',g:'✿',d:'Start each fight with 3 Thorns.'},
+ pearl:{n:'Tide Pearl',g:'○',d:'Gain 1 extra Energy on the first turn of each fight.'},
+};
+/* intent kinds: atk / guard / charge(+str) / hex(-1 energy next) / mend / heavy */
+const I=(k,v)=>({k,v});
+const ENEMIES={
+ crab:{n:'Barnacle Crab',sub:'it counts your cards',hp:36,art:'crab',wheel:[I('atk',6),I('guard',6),I('atk',8),I('guard',6),I('atk',6),I('charge',2)]},
+ eel:{n:'Lantern Eel',sub:'the light lies',hp:32,art:'eel',wheel:[I('atk',5),I('atk',10),I('guard',7),I('atk',5),I('hex',1),I('heavy',13)]},
+ moth:{n:'Drowned Moth',sub:'drawn to the moon',hp:30,art:'moth',wheel:[I('guard',7),I('atk',7),I('atk',7),I('charge',2),I('heavy',13),I('guard',7)]},
+ golem:{n:'Reef Golem',sub:'the harbour remembers',hp:56,art:'golem',wheel:[I('atk',10),I('guard',9),I('atk',10),I('heavy',17),I('guard',9),I('charge',2)]},
+ siren:{n:'Siren of Slack Water',sub:'she sings in sixes',hp:47,art:'siren',wheel:[I('hex',1),I('atk',8),I('mend',7),I('heavy',15),I('guard',7),I('atk',8)]},
+ ferryman:{n:'The Ferryman',sub:'elite — pay in turns',hp:76,art:'ferry',wheel:[I('atk',12),I('heavy',19),I('guard',10),I('atk',12),I('charge',3),I('heavy',21)]},
+ whale:{n:'THE MOON WHALE',sub:'it swallowed the tide',hp:128,art:'whale',wheel:[I('atk',14),I('guard',11),I('heavy',23),I('charge',3),I('atk',16),I('mend',10)]},
+};
+const INTENT_META={atk:{ic:'⚔',lab:'STRIKE'},heavy:{ic:'✸',lab:'HEAVY'},guard:{ic:'▦',lab:'GUARD'},charge:{ic:'▲',lab:'CHARGE'},hex:{ic:'☽',lab:'HEX'},mend:{ic:'♥',lab:'MEND'}};
+/* ============ woodcut art (inline SVG silhouettes) ============ */
+const INK='#1B1510',BRICK='#B23A2E',GOLD='#C99327',TEAL='#2E6E6A',PAPER='#FDF9EE';
+function hatch(x,y,w,n,c){let s='';for(let i=0;i<n;i++)s+='<line x1="'+(x+i*9)+'" y1="'+y+'" x2="'+(x+i*9-14)+'" y2="'+(y+22)+'" stroke="'+(c||INK)+'" stroke-width="2.4" opacity=".35"/>';return s}
+const ART={
+dealer:'<svg viewBox="0 0 300 320"><ellipse cx="150" cy="300" rx="105" ry="14" fill="'+INK+'" opacity=".16"/>'
+ +'<path d="M150 38 L196 108 L214 292 L86 292 L104 108 Z" fill="'+INK+'"/>'
+ +'<path d="M150 38 L196 108 L214 292 L150 292 Z" fill="#33291D"/>'
+ +'<circle cx="150" cy="86" r="34" fill="'+PAPER+'" stroke="'+INK+'" stroke-width="3"/>'
+ +'<path d="M116 86 a34 34 0 0 1 68 0 l0 -14 a40 40 0 0 0 -68 0 Z" fill="'+BRICK+'"/>'
+ +'<circle cx="138" cy="88" r="3.4" fill="'+INK+'"/><circle cx="162" cy="88" r="3.4" fill="'+INK+'"/>'
+ +'<path d="M138 104 q12 8 24 0" stroke="'+INK+'" stroke-width="3" fill="none"/>'
+ +'<path d="M104 150 L40 196 L58 216 L112 184 Z" fill="'+INK+'"/><path d="M196 150 L258 188 L244 212 L188 184 Z" fill="'+INK+'"/>'
+ +'<g transform="translate(238 150)"><rect x="-30" y="-46" width="44" height="64" fill="'+PAPER+'" stroke="'+INK+'" stroke-width="3" transform="rotate(-24)"/><rect x="-14" y="-52" width="44" height="64" fill="'+PAPER+'" stroke="'+INK+'" stroke-width="3" transform="rotate(-6)"/><rect x="2" y="-48" width="44" height="64" fill="#F1E7CF" stroke="'+INK+'" stroke-width="3" transform="rotate(14)"/><text x="16" y="-8" font-size="30" fill="'+BRICK+'" font-weight="900">☾</text></g>'
+ +'<circle cx="150" cy="168" r="17" fill="'+GOLD+'" stroke="'+INK+'" stroke-width="3"/><text x="150" y="176" text-anchor="middle" font-size="19" font-weight="900" fill="'+INK+'">☾</text>'
+ +hatch(104,236,0,9,PAPER)+'</svg>',
+crab:'<svg viewBox="0 0 340 320"><ellipse cx="170" cy="292" rx="130" ry="14" fill="'+INK+'" opacity=".16"/>'
+ +'<path d="M70 210 q-52 8 -66 52 M86 232 q-44 20 -44 56 M254 210 q52 8 66 52 M254 232 q44 20 44 56" stroke="'+INK+'" stroke-width="13" fill="none" stroke-linecap="round"/>'
+ +'<circle cx="52" cy="128" r="42" fill="'+BRICK+'" stroke="'+INK+'" stroke-width="4"/><path d="M52 128 L14 92 a46 46 0 0 1 66 -16 Z" fill="'+PAPER+'" stroke="'+INK+'" stroke-width="4"/>'
+ +'<circle cx="288" cy="128" r="42" fill="'+BRICK+'" stroke="'+INK+'" stroke-width="4"/><path d="M288 128 L326 92 a46 46 0 0 0 -66 -16 Z" fill="'+PAPER+'" stroke="'+INK+'" stroke-width="4"/>'
+ +'<ellipse cx="170" cy="198" rx="104" ry="76" fill="'+BRICK+'" stroke="'+INK+'" stroke-width="4"/>'
+ +'<path d="M76 182 q94 -44 188 0 M84 222 q86 34 172 0" stroke="'+INK+'" stroke-width="3.5" fill="none" opacity=".55"/>'
+ +'<path d="M138 132 l-8 -44 M202 132 l8 -44" stroke="'+INK+'" stroke-width="7"/><circle cx="128" cy="82" r="15" fill="'+PAPER+'" stroke="'+INK+'" stroke-width="4"/><circle cx="212" cy="82" r="15" fill="'+PAPER+'" stroke="'+INK+'" stroke-width="4"/><circle cx="128" cy="84" r="6" fill="'+INK+'"/><circle cx="212" cy="84" r="6" fill="'+INK+'"/>'
+ +'<path d="M138 238 q32 16 64 0" stroke="'+INK+'" stroke-width="5" fill="none"/>'
+ +'<circle cx="112" cy="160" r="10" fill="'+GOLD+'" stroke="'+INK+'" stroke-width="3"/><circle cx="228" cy="160" r="10" fill="'+GOLD+'" stroke="'+INK+'" stroke-width="3"/><circle cx="170" cy="146" r="12" fill="'+PAPER+'" stroke="'+INK+'" stroke-width="3"/>'+hatch(112,246,0,12)+'</svg>',
+eel:'<svg viewBox="0 0 340 320"><ellipse cx="170" cy="298" rx="125" ry="13" fill="'+INK+'" opacity=".16"/>'
+ +'<path d="M84 288 C60 214 168 226 186 158 C200 104 128 96 142 44" fill="none" stroke="'+INK+'" stroke-width="66" stroke-linecap="round"/>'
+ +'<path d="M84 288 C60 214 168 226 186 158 C200 104 128 96 142 44" fill="none" stroke="'+TEAL+'" stroke-width="54" stroke-linecap="round"/>'
+ +'<path d="M84 288 C60 214 168 226 186 158" fill="none" stroke="#3E8A84" stroke-width="20" stroke-linecap="round" opacity=".8"/>'
+ +'<path d="M78 252 q26 14 52 2 M104 206 q28 12 54 -2 M158 158 q26 10 48 -4" stroke="'+PAPER+'" stroke-width="5" fill="none" opacity=".55"/>'
+ +'<path d="M196 196 q44 6 58 44 q-40 8 -66 -18Z" fill="'+GOLD+'" stroke="'+INK+'" stroke-width="4"/>'
+ +'<ellipse cx="150" cy="42" rx="34" ry="27" fill="'+TEAL+'" stroke="'+INK+'" stroke-width="4"/>'
+ +'<circle cx="140" cy="36" r="6" fill="'+PAPER+'"/><circle cx="141" cy="37" r="3" fill="'+INK+'"/>'
+ +'<path d="M168 54 q20 8 34 -2 M178 60 l3 14 M192 58 l8 12" stroke="'+PAPER+'" stroke-width="4" fill="none"/>'
+ +'<path d="M176 24 q52 -30 84 4" stroke="'+INK+'" stroke-width="5" fill="none"/><circle cx="268" cy="40" r="20" fill="'+GOLD+'" stroke="'+INK+'" stroke-width="4"/><circle cx="268" cy="40" r="8.5" fill="#F6D98A"/>'
+ +'<path d="M268 8 v-6 M240 18 l-10 -10 M296 18 l10 -10" stroke="'+GOLD+'" stroke-width="5" stroke-linecap="round"/>'
+ +'<path d="M84 288 l-34 14 M84 288 l-8 20" stroke="'+INK+'" stroke-width="7" stroke-linecap="round"/></svg>',
+moth:'<svg viewBox="0 0 340 320"><ellipse cx="170" cy="296" rx="110" ry="13" fill="'+INK+'" opacity=".16"/>'
+ +'<path d="M162 130 C90 40 18 52 26 128 C32 188 104 190 158 168 Z" fill="#EADFC4" stroke="'+INK+'" stroke-width="4"/>'
+ +'<path d="M178 130 C250 40 322 52 314 128 C308 188 236 190 182 168 Z" fill="#EADFC4" stroke="'+INK+'" stroke-width="4"/>'
+ +'<path d="M160 176 C104 176 62 214 84 256 C102 290 150 262 164 220 Z M180 176 C236 176 278 214 256 256 C238 290 190 262 176 220 Z" fill="'+GOLD+'" stroke="'+INK+'" stroke-width="4" opacity=".9"/>'
+ +'<circle cx="92" cy="118" r="24" fill="none" stroke="'+BRICK+'" stroke-width="6"/><circle cx="92" cy="118" r="8" fill="'+INK+'"/><circle cx="248" cy="118" r="24" fill="none" stroke="'+BRICK+'" stroke-width="6"/><circle cx="248" cy="118" r="8" fill="'+INK+'"/>'
+ +'<ellipse cx="170" cy="186" rx="27" ry="86" fill="'+INK+'"/><path d="M146 150 h48 M144 186 h52 M148 222 h44" stroke="'+PAPER+'" stroke-width="4" opacity=".65"/>'
+ +'<circle cx="170" cy="92" r="25" fill="'+INK+'"/><circle cx="160" cy="90" r="6" fill="'+GOLD+'"/><circle cx="180" cy="90" r="6" fill="'+GOLD+'"/>'
+ +'<path d="M156 72 q-30 -40 -58 -38 M184 72 q30 -40 58 -38" stroke="'+INK+'" stroke-width="5" fill="none"/><circle cx="96" cy="34" r="7" fill="'+BRICK+'"/><circle cx="244" cy="34" r="7" fill="'+BRICK+'"/></svg>',
+golem:'<svg viewBox="0 0 340 320"><ellipse cx="170" cy="300" rx="125" ry="13" fill="'+INK+'" opacity=".16"/>'
+ +'<path d="M96 292 L104 190 L70 196 L58 292 Z M244 292 L236 190 L270 196 L282 292 Z" fill="#4A3F30" stroke="'+INK+'" stroke-width="4"/>'
+ +'<path d="M84 196 L92 92 L248 92 L256 196 L226 236 L114 236 Z" fill="#6E6252" stroke="'+INK+'" stroke-width="4"/>'
+ +'<path d="M92 92 L40 118 L26 232 L74 240 L88 168 Z M248 92 L300 118 L314 232 L266 240 L252 168 Z" fill="#57493A" stroke="'+INK+'" stroke-width="4"/>'
+ +'<rect x="126" y="34" width="88" height="66" fill="#7A6C58" stroke="'+INK+'" stroke-width="4"/>'
+ +'<circle cx="150" cy="66" r="7" fill="'+GOLD+'"/><circle cx="190" cy="66" r="7" fill="'+GOLD+'"/><path d="M146 86 h48" stroke="'+INK+'" stroke-width="5"/>'
+ +'<path d="M108 130 l44 22 l-30 30 M232 124 l-40 30 l26 26" stroke="'+INK+'" stroke-width="3.5" fill="none" opacity=".6"/>'
+ +'<circle cx="170" cy="158" r="21" fill="'+TEAL+'" stroke="'+INK+'" stroke-width="4"/><circle cx="170" cy="158" r="9" fill="'+PAPER+'"/>'
+ +'<path d="M96 92 q-14 -30 18 -40 M244 92 q14 -30 -18 -40" stroke="'+TEAL+'" stroke-width="9" fill="none"/>'+hatch(116,206,0,11)+'</svg>',
+siren:'<svg viewBox="0 0 340 320"><ellipse cx="170" cy="300" rx="115" ry="13" fill="'+INK+'" opacity=".16"/>'
+ +'<path d="M170 168 C150 220 210 236 196 282 L252 262 L228 300 L150 296 C118 250 140 206 146 168 Z" fill="'+TEAL+'" stroke="'+INK+'" stroke-width="4"/>'
+ +'<path d="M156 220 q44 14 66 -8 M150 254 q40 12 62 -6" stroke="'+PAPER+'" stroke-width="4" fill="none" opacity=".6"/>'
+ +'<path d="M138 176 L146 96 L194 96 L202 176 Q170 192 138 176Z" fill="#EADFC4" stroke="'+INK+'" stroke-width="4"/>'
+ +'<path d="M146 116 L92 168 L106 186 L148 152 Z M194 116 L250 158 L238 180 L192 150 Z" fill="#EADFC4" stroke="'+INK+'" stroke-width="4"/>'
+ +'<circle cx="170" cy="66" r="31" fill="'+PAPER+'" stroke="'+INK+'" stroke-width="4"/>'
+ +'<path d="M139 66 a31 31 0 0 1 62 0 l8 62 q-14 -20 -24 -8 l-4 -44 q-24 10 -34 -2 l-2 52 q-12 -12 -14 8 Z" fill="'+BRICK+'"/>'
+ +'<circle cx="158" cy="68" r="3.6" fill="'+INK+'"/><circle cx="182" cy="68" r="3.6" fill="'+INK+'"/><ellipse cx="170" cy="84" rx="7" ry="9" fill="'+BRICK+'"/>'
+ +'<path d="M116 44 q-22 10 -18 30 M224 44 q22 10 18 30" stroke="'+GOLD+'" stroke-width="4" fill="none"/><text x="88" y="40" font-size="26" fill="'+GOLD+'" font-weight="900">♪</text><text x="232" y="34" font-size="20" fill="'+GOLD+'" font-weight="900">♪</text></svg>',
+ferry:'<svg viewBox="0 0 340 320"><ellipse cx="170" cy="302" rx="135" ry="13" fill="'+INK+'" opacity=".16"/>'
+ +'<path d="M38 262 L302 262 L262 300 L84 300 Z" fill="#33291D" stroke="'+INK+'" stroke-width="4"/><path d="M38 262 h264" stroke="'+GOLD+'" stroke-width="6"/>'
+ +'<path d="M170 34 L218 104 L230 262 L110 262 L122 104 Z" fill="'+INK+'"/>'
+ +'<circle cx="170" cy="92" r="33" fill="'+PAPER+'" stroke="'+INK+'" stroke-width="4"/>'
+ +'<path d="M137 92 a33 33 0 0 1 66 0 l0 -16 a38 38 0 0 0 -66 0Z" fill="#33291D"/>'
+ +'<circle cx="157" cy="94" r="5" fill="'+INK+'"/><circle cx="183" cy="94" r="5" fill="'+INK+'"/><path d="M152 116 h36 M158 108 v16 M170 108 v16 M182 108 v16" stroke="'+INK+'" stroke-width="3.5"/>'
+ +'<path d="M226 120 L292 60" stroke="'+INK+'" stroke-width="8" stroke-linecap="round"/><path d="M292 60 l16 40 l-34 -8Z" fill="'+BRICK+'" stroke="'+INK+'" stroke-width="3"/>'
+ +'<path d="M118 140 L66 190" stroke="'+INK+'" stroke-width="12" stroke-linecap="round"/><circle cx="58" cy="206" r="17" fill="'+GOLD+'" stroke="'+INK+'" stroke-width="4"/><circle cx="58" cy="206" r="7" fill="#F6D98A"/>'
+ +hatch(126,222,0,10,PAPER)+'</svg>',
+whale:'<svg viewBox="0 0 340 320"><ellipse cx="170" cy="300" rx="140" ry="13" fill="'+INK+'" opacity=".16"/>'
+ +'<path d="M36 196 C30 104 120 52 206 66 C272 77 306 122 300 176 L332 140 L326 224 L296 196 C282 244 210 268 140 254 C76 241 40 232 36 196Z" fill="#2C3E50" stroke="'+INK+'" stroke-width="4"/>'
+ +'<path d="M52 214 q110 44 226 6 M66 236 q96 32 196 4" stroke="'+PAPER+'" stroke-width="4" fill="none" opacity=".55"/>'
+ +'<circle cx="104" cy="150" r="10" fill="'+PAPER+'"/><circle cx="104" cy="150" r="4.5" fill="'+INK+'"/>'
+ +'<path d="M48 192 q44 20 92 10" stroke="'+PAPER+'" stroke-width="5" fill="none"/>'
+ +'<path d="M150 78 a34 34 0 1 0 26 58 a27 27 0 1 1 -26 -58Z" fill="'+GOLD+'" stroke="'+INK+'" stroke-width="3"/>'
+ +'<circle cx="238" cy="118" r="6" fill="'+GOLD+'"/><circle cx="262" cy="146" r="4.5" fill="'+PAPER+'"/><circle cx="214" cy="96" r="4" fill="'+PAPER+'"/>'
+ +'<path d="M170 254 l-14 40 q30 12 52 -6 l-18 -34Z" fill="#22303F" stroke="'+INK+'" stroke-width="4"/>'
+ +'<path d="M96 60 q6 -26 26 -34 M122 62 q16 -22 36 -24" stroke="'+TEAL+'" stroke-width="6" fill="none" stroke-linecap="round"/></svg>',
+};
+/* ============ state ============ */
+let uid=1;
+const mkCard=id=>({id,uid:uid++,up:false});
+let S=null;
+function newRun(){
+  uid=1;rng=mulberry(seed);
+  S={hp:60,maxhp:60,gold:55,deck:['cut','cut','cut','cut','cut','wall','wall','wall','wall','hook'].map(mkCard),
+     relics:[],floor:-1,map:genMap(),pos:null,combat:null,over:false,won:false,kills:0,cardsPlayed:0,turns:0};
+  renderTop();showTitle();
+}
+function genMap(){
+  const rows=[];const types=['battle','battle','battle','event','rest','shop'];
+  for(let r=0;r<8;r++){
+    const row=[];
+    for(let c=0;c<3;c++){
+      let t;
+      if(r===0)t='battle';
+      else if(r===4&&c===1)t='treasure';
+      else if(r===7)t=c===1?'rest':pick(['battle','elite','shop']);
+      else if(r>=3&&rng()<0.16)t='elite';
+      else t=pick(types);
+      row.push({r,c,t,next:[],done:false});
+    }
+    rows.push(row);
+  }
+  rows.push([{r:8,c:1,t:'boss',next:[],done:false}]);
+  for(let r=0;r<8;r++)for(const n of rows[r]){
+    const cand=rows[r+1].filter(m=>Math.abs(m.c-n.c)<=1);
+    n.next=shuffle(cand.slice()).slice(0,ri(1,Math.min(2,cand.length))).map(m=>m.c);
+    if(r===7)n.next=[1];
+  }
+  for(let r=1;r<8;r++)for(const m of rows[r])
+    if(!rows[r-1].some(n=>n.next.includes(m.c))){
+      const src=rows[r-1].reduce((a,b)=>Math.abs(b.c-m.c)<Math.abs(a.c-m.c)?b:a);
+      if(!src.next.includes(m.c))src.next.push(m.c);
+    }
+  return rows;
+}
+function renderTop(){
+  $('#tophp').textContent=Math.max(0,S.hp)+'/'+S.maxhp;
+  $('#tophpbar').style.width=Math.max(0,S.hp/S.maxhp*100)+'%';
+  $('#topgold').textContent='◉ '+S.gold;
+  $('#topdeck').textContent=S.deck.length;
+  $('#topfloor').textContent=S.floor<0?'—':(S.floor+1)+' / 9';
+  $('#relics').innerHTML=S.relics.map(r=>'<div class="relic" title="'+esc(RELICS[r].n)+' — '+esc(RELICS[r].d)+'">'+RELICS[r].g+'</div>').join('');
+}
+let toastT=null;
+function toast(html){const t=$('#toast');t.innerHTML=html;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',2600)}
+/* ============ sound (tiny WebAudio) ============ */
+let AC=null,muted=false;
+function beep(f,d,type,g){if(muted)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();
+  const o=AC.createOscillator(),v=AC.createGain();o.type=type||'triangle';o.frequency.value=f;
+  v.gain.setValueAtTime(g||0.06,AC.currentTime);v.gain.exponentialRampToValueAtTime(0.0001,AC.currentTime+(d||0.14));
+  o.connect(v);v.connect(AC.destination);o.start();o.stop(AC.currentTime+(d||0.14));}catch(e){}}
+const sfx={play:()=>{beep(520,.09,'triangle');setTimeout(()=>beep(780,.1,'triangle'),45)},
+ hit:()=>beep(140,.18,'sawtooth',.07),hurt:()=>beep(95,.25,'sawtooth',.09),
+ block:()=>beep(300,.12,'square',.04),wheel:()=>beep(660,.07,'sine',.05),
+ win:()=>[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.22,'triangle'),i*110)),
+ gold:()=>{beep(1180,.08,'sine');setTimeout(()=>beep(1560,.12,'sine'),60)}};
+/* ============ card html ============ */
+function cardVal(c){const d=CARDS[c.id];const base=d.dmg!==undefined?d.dmg:(d.blk||d.heal||d.thorns||d.str||0);return base+(c.up?(d.up||0):0)}
+function cardHTML(c,opts){
+  opts=opts||{};const d=CARDS[c.id];
+  const tag=d.turn===0?'WHEEL HOLDS':d.turn<0?'WHEEL ←':d.turn>1?'WHEEL +'+d.turn:'';
+  return '<div class="card '+d.t+(opts.big?' big':'')+(opts.mini?' mini':'')+(opts.unplayable?' unplayable':'')+'"'
+   +(opts.attrs||'')+(opts.style?' style="'+opts.style+'"':'')+' title="'+esc(d.n)+'">'
+   +'<div class="cost'+(d.c===0?' zero':'')+'">'+d.c+'</div>'
+   +(tag?'<div class="turntag">'+tag+'</div>':'')
+   +'<div class="cname">'+esc(d.n)+(c.up?' +':'')+'</div>'
+   +'<div class="cart">'+d.g+'</div>'
+   +'<div class="ctext">'+d.txt(cardVal(c))+'</div>'
+   +'<div class="ctype">'+d.t+(d.exhaust?' · exhaust':'')+'</div></div>';
+}
+function floatNum(x,y,txt,cls){
+  const el=document.createElement('div');el.className='floatnum '+(cls||'');el.textContent=txt;
+  el.style.left=x+'px';el.style.top=y+'px';$('#fx').appendChild(el);setTimeout(()=>el.remove(),1100);
+}
+function overlay(html){$('#sheet').innerHTML=html;$('#overlay').classList.add('on')}
+function closeOverlay(){$('#overlay').classList.remove('on')}
+/* ============ title ============ */
+function showTitle(){
+  S.combat=null;renderTop();
+  $('#app').innerHTML='<div class="screen on" id="scr-title"><div class="moonbg"></div><div class="sealines"></div>'
+   +'<div class="dealerart">'+ART.dealer+'</div>'
+   +'<div class="inner"><div class="kicker">A roguelike deckbuilder</div>'
+   +'<h1>THE DEALER\'S<br><em>Moon</em></h1><div class="rule"></div>'
+   +'<p class="lede">Every enemy wears its next move on a <b>six-step Moon Wheel</b> — and <b>every card you play turns that wheel one step</b>. Play one card too many and a Guard becomes a Heavy Strike. Play exactly enough, and the monster wastes its turn guarding the moonlight.</p>'
+   +'<div class="row"><button class="btn" id="beginbtn">Begin the run →</button>'
+   +'<span style="font-weight:700;color:var(--mut)">9 floors · 1 whale · seed '+seed+'</span></div></div>'
+   +'<div class="howto"><h3>How a turn works</h3><ul>'
+   +'<li>The pointer shows what the enemy <b>will do</b> when you end your turn.</li>'
+   +'<li>Each card played <b>turns the wheel</b> — some turn it twice, backwards, or not at all.</li>'
+   +'<li>You have <b>3 Energy</b>, draw 5. No slot is free — every intent bites a little, and every 6 wheel-steps the moon waxes (<b>enemy +1 Strength</b>).</li>'
+   +'<li>Win fights, draft cards, climb the map, kill <b>the Moon Whale</b>.</li></ul></div></div>';
+  $('#beginbtn').onclick=()=>{sfx.play();showMap()};
+}
+/* ============ map ============ */
+const NODE_META={battle:{g:'⚔',lab:'Battle'},elite:{g:'♛',lab:'Elite'},rest:{g:'☾',lab:'Rest'},shop:{g:'◉',lab:'Shop'},event:{g:'?',lab:'Event'},treasure:{g:'✦',lab:'Relic'},boss:{g:'◉',lab:'THE WHALE'}};
+function availNodes(){
+  if(!S.pos)return S.map[0];
+  return S.map[S.pos.r+1].filter(n=>S.pos.next.includes(n.c));
+}
+function showMap(){
+  S.combat=null;renderTop();
+  const W=1160,H=440,colX=r=>66+r*128,rowY=c=>78+c*142;
+  let edges='',nodes='';
+  for(const row of S.map)for(const n of row)for(const nc of n.next){
+    const m=S.map[n.r+1].find(x=>x.c===nc);
+    const onPath=n.done&&m.done;
+    edges+='<path d="M'+colX(n.r)+' '+rowY(n.c)+' C '+(colX(n.r)+64)+' '+rowY(n.c)+', '+(colX(m.r)-64)+' '+rowY(m.c)+', '+colX(m.r)+' '+rowY(m.c)+'" fill="none" stroke="'+(onPath?BRICK:'#B9A98C')+'" stroke-width="'+(onPath?4.5:2.5)+'" stroke-dasharray="'+(onPath?'0':'6 6')+'"/>';
+  }
+  const avail=availNodes();
+  for(const row of S.map)for(const n of row){
+    const isAvail=avail.includes(n),isCur=S.pos===n;
+    const cls=n.done||isCur?'done':isAvail?'avail':'locked';
+    const rad=n.t==='boss'?40:30;
+    nodes+='<g class="node '+cls+'" data-r="'+n.r+'" data-c="'+n.c+'">'
+      +(isAvail?'<circle cx="'+colX(n.r)+'" cy="'+rowY(n.c)+'" r="'+(rad+10)+'" fill="none" stroke="'+BRICK+'" stroke-width="2.5" stroke-dasharray="4 5"/>':'')
+      +'<circle cx="'+colX(n.r)+'" cy="'+rowY(n.c)+'" r="'+rad+'"/>'
+      +'<text x="'+colX(n.r)+'" y="'+(rowY(n.c)+1)+'">'+NODE_META[n.t].g+'</text>'
+      +'<text x="'+colX(n.r)+'" y="'+(rowY(n.c)+rad+17)+'" style="font-size:10.5px;letter-spacing:.16em;fill:#6E6252">'+NODE_META[n.t].lab.toUpperCase()+'</text></g>';
+  }
+  $('#app').innerHTML='<div class="screen on" id="scr-map"><div class="moonbg"></div>'
+   +'<h2>The Climb to the Moon</h2><div class="sub">Choose your next room — gold rooms are open</div>'
+   +'<svg id="mapsvg" width="'+W+'" height="'+H+'">'+edges+nodes+'</svg>'
+   +'<div class="maplegend"><b>⚔</b> battle &nbsp; <b>♛</b> elite (relic) &nbsp; <b>☾</b> rest / upgrade &nbsp; <b>◉</b> shop &nbsp; <b>?</b> event &nbsp; <b>✦</b> relic &nbsp;·&nbsp; deck '+S.deck.length+' cards · HP '+S.hp+'/'+S.maxhp+'</div></div>';
+  document.querySelectorAll('.node.avail').forEach(el=>el.onclick=()=>{
+    const n=S.map[+el.dataset.r].find(x=>x.c===+el.dataset.c);enterNode(n);
+  });
+}
+function enterNode(n){
+  S.pos=n;S.floor=n.r;n.done=true;renderTop();
+  if(n.t==='battle')startCombat(pick(n.r<3?['crab','eel','moth']:n.r<6?['eel','moth','golem','siren']:['golem','siren','eel']),false);
+  else if(n.t==='elite')startCombat('ferryman',true);
+  else if(n.t==='boss')startCombat('whale',true);
+  else if(n.t==='rest')showRest();
+  else if(n.t==='shop')showShop();
+  else if(n.t==='event')showEvent();
+  else if(n.t==='treasure')showRelicChoice('A relic washes ashore');
+}
+function draftChoices(k){return shuffle(REWARD_POOL.slice()).slice(0,k||3)}
+function showReward(gold,elite){
+  renderTop();
+  const choices=draftChoices(3).map(mkCard);
+  $('#app').innerHTML='<div class="screen on"><div class="choice"><div class="kicker">Victory</div>'
+   +'<h2>Draft a card</h2><div class="sub">Spoils: <b>◉ '+gold+' gold</b>'+(elite?' · the elite drops a relic next':'')+' — or skip to keep your deck lean.</div>'
+   +'<div class="cardrow">'+choices.map((c,i)=>cardHTML(c,{big:true,attrs:' data-pick="'+i+'"'})).join('')+'</div>'
+   +'<div style="margin-top:30px"><button class="btn ghost" id="skipbtn">Skip — keep the deck lean</button></div>'
+   +'<div style="margin-top:26px;max-width:980px;text-align:center"><div style="font-size:10.5px;letter-spacing:.3em;font-weight:900;color:var(--mut)">YOUR DECK · '+S.deck.length+' CARDS</div>'
+   +'<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center">'
+   +S.deck.map(c=>'<span class="chip">'+CARDS[c.id].g+' '+esc(CARDS[c.id].n)+(c.up?' +':'')+'</span>').join('')+'</div></div>'
+   +'</div></div>';
+  document.querySelectorAll('[data-pick]').forEach(el=>el.onclick=()=>{
+    const c=choices[+el.dataset.pick];S.deck.push(c);sfx.gold();
+    toast('Added <b>'+esc(CARDS[c.id].n)+'</b> to your deck ('+S.deck.length+' cards)');
+    if(elite)showRelicChoice('The elite drops a relic');else showMap();
+  });
+  $('#skipbtn').onclick=()=>{if(elite)showRelicChoice('The elite drops a relic');else showMap()};
+}
+function showRelicChoice(title){
+  const pool=Object.keys(RELICS).filter(r=>!S.relics.includes(r));
+  if(!pool.length){showMap();return}
+  const choices=shuffle(pool).slice(0,3);
+  $('#app').innerHTML='<div class="screen on"><div class="choice"><div class="kicker">Relic</div>'
+   +'<h2>'+esc(title)+'</h2><div class="sub">Choose one. It works for the rest of the run.</div>'
+   +'<div class="panelrow">'+choices.map(r=>'<div class="panel" data-relic="'+r+'"><div class="pic" style="color:var(--gold)">'+RELICS[r].g+'</div><h3>'+RELICS[r].n+'</h3><p>'+RELICS[r].d+'</p></div>').join('')+'</div></div></div>';
+  document.querySelectorAll('[data-relic]').forEach(el=>el.onclick=()=>{
+    const r=el.dataset.relic;S.relics.push(r);
+    if(r==='heart'){S.maxhp+=12;S.hp=Math.min(S.maxhp,S.hp+12)}
+    if(r==='coin'){S.gold+=40;sfx.gold()}
+    toast('Relic: <b>'+RELICS[r].n+'</b>');renderTop();showMap();
+  });
+}
+function showRest(){
+  const heal=Math.round(S.maxhp*0.32);
+  $('#app').innerHTML='<div class="screen on"><div class="choice"><div class="kicker">Rest site</div>'
+   +'<h2>The tide goes out</h2><div class="sub">HP '+S.hp+' / '+S.maxhp+' — breathe, or sharpen the deck.</div>'
+   +'<div class="panelrow">'
+   +'<div class="panel" id="restheal"><div class="pic" style="color:var(--teal)">☾</div><h3>Rest</h3><p>Heal <b>'+heal+' HP</b> under a paper moon.</p></div>'
+   +'<div class="panel" id="restup"><div class="pic" style="color:var(--brick)">⚔</div><h3>Upgrade</h3><p>Improve one card in your deck, permanently.</p></div>'
+   +'</div></div></div>';
+  $('#restheal').onclick=()=>{S.hp=Math.min(S.maxhp,S.hp+heal);sfx.win();toast('Healed to <b>'+S.hp+' HP</b>');showMap()};
+  $('#restup').onclick=()=>{
+    const ups=S.deck.filter(c=>!c.up);
+    if(!ups.length){toast('Every card is already upgraded');return}
+    $('#app').innerHTML='<div class="screen on"><div class="choice"><div class="kicker">Upgrade</div>'
+     +'<h2>Choose a card to improve</h2><div class="sub">Upgraded cards keep their wheel-turn.</div>'
+     +'<div class="deckgrid">'+ups.map(c=>cardHTML(c,{mini:true,attrs:' data-up="'+c.uid+'"'})).join('')+'</div></div></div>';
+    document.querySelectorAll('[data-up]').forEach(el=>el.onclick=()=>{
+      const c=S.deck.find(x=>x.uid===+el.dataset.up);c.up=true;sfx.gold();
+      toast('<b>'+esc(CARDS[c.id].n)+' +</b> joins the deck');showMap();
+    });
+  };
+}
+function showShop(){
+  const disc=S.relics.includes('coin')?0.8:1;
+  const stock=draftChoices(3).map(id=>({card:mkCard(id),price:Math.round(ri(45,78)*disc),sold:false}));
+  let removed=false,healed=false;
+  function draw(){
+    renderTop();
+    $('#app').innerHTML='<div class="screen on"><div class="choice"><div class="kicker">Shop</div>'
+     +'<h2>The Ferryman\'s Stall</h2><div class="sub">You hold <b>◉ '+S.gold+' gold</b>. Everything here turns the wheel too.</div>'
+     +'<div class="cardrow">'+stock.map((s,i)=>s.sold
+        ?'<div class="card big unplayable"><div class="cname">SOLD</div><div class="cart">✕</div><div class="ctext">Gone with the tide.</div></div>'
+        :cardHTML(s.card,{big:true,attrs:' data-buy="'+i+'"'})).join('')+'</div>'
+     +'<div style="display:flex;gap:44px;margin-top:16px;font-weight:900">'
+     +stock.map(s=>'<span style="width:196px;text-align:center;color:#9A6E14">'+(s.sold?'—':'◉ '+s.price)+'</span>').join('')+'</div>'
+     +'<div style="display:flex;gap:14px;margin-top:22px">'
+     +'<button class="btn ghost" id="shopremove" '+(removed||S.gold<50?'disabled':'')+'>Remove a card · ◉ 50</button>'
+     +'<button class="btn ghost" id="shopheal" '+(healed||S.gold<35||S.hp>=S.maxhp?'disabled':'')+'>Heal 14 · ◉ 35</button>'
+     +'<button class="btn" id="shopleave">Leave →</button></div></div></div>';
+    document.querySelectorAll('[data-buy]').forEach(el=>el.onclick=()=>{
+      const s=stock[+el.dataset.buy];
+      if(S.gold<s.price){toast('Not enough gold');return}
+      S.gold-=s.price;s.sold=true;S.deck.push(s.card);sfx.gold();draw();
+    });
+    const rm=$('#shopremove');if(rm)rm.onclick=()=>{
+      $('#app').innerHTML='<div class="screen on"><div class="choice"><div class="kicker">Remove</div>'
+       +'<h2>Feed one card to the sea</h2><div class="sub">A leaner deck draws its best cards more often.</div>'
+       +'<div class="deckgrid">'+S.deck.map(c=>cardHTML(c,{mini:true,attrs:' data-rm="'+c.uid+'"'})).join('')+'</div></div></div>';
+      document.querySelectorAll('[data-rm]').forEach(el=>el.onclick=()=>{
+        S.deck=S.deck.filter(c=>c.uid!==+el.dataset.rm);S.gold-=50;removed=true;sfx.hit();draw();
+      });
+    };
+    const hl=$('#shopheal');if(hl)hl.onclick=()=>{S.gold-=35;S.hp=Math.min(S.maxhp,S.hp+14);healed=true;sfx.win();draw()};
+    $('#shopleave').onclick=showMap;
+  }
+  draw();
+}
+const EVENTS=[
+ {t:'A drowned casino',b:'Chips float in a flooded hall. The wheel on the wall still turns by itself.',
+  a:['Take the chips','+45 gold. The house notices: lose 6 HP.',()=>{S.gold+=45;S.hp-=6;return '+45 gold, -6 HP.'}],
+  b:['Read the wheel','Upgrade a random card.',()=>{const u=S.deck.filter(c=>!c.up);if(u.length){const c=pick(u);c.up=true;return CARDS[c.id].n+' upgraded.'}return 'Nothing left to learn.'}]},
+ {t:'The moon\'s reflection',b:'The water shows your deck, shuffled wrong. One card glows.',
+  a:['Reach in','Add a random rare-feeling card (Full Moon or Drown).',()=>{const c=mkCard(pick(['fullmoon','drown','ebb']));S.deck.push(c);return CARDS[c.id].n+' added.'}],
+  b:['Walk on','Heal 10 HP.',()=>{S.hp=Math.min(S.maxhp,S.hp+10);return 'Healed 10 HP.'}]},
+ {t:'A gull with a key',b:'It wants a card. Any card. It is very firm about this.',
+  a:['Trade a card','Remove a random starter card, gain 35 gold.',()=>{const i=S.deck.findIndex(c=>c.id==='cut'||c.id==='wall');if(i>=0)S.deck.splice(i,1);S.gold+=35;return 'Traded. +35 gold.'}],
+  b:['Shoo it','Nothing happens. The gull judges you.',()=>'The gull leaves, unimpressed.']},
+];
+function showEvent(){
+  const ev=pick(EVENTS);
+  $('#app').innerHTML='<div class="screen on"><div class="choice"><div class="kicker">Event</div>'
+   +'<h2>'+esc(ev.t)+'</h2><div class="sub" style="max-width:680px">'+esc(ev.b)+'</div>'
+   +'<div class="panelrow">'
+   +'<div class="panel" id="eva"><div class="pic" style="color:var(--brick)">☾</div><h3>'+esc(ev.a[0])+'</h3><p>'+esc(ev.a[1])+'</p></div>'
+   +'<div class="panel" id="evb"><div class="pic" style="color:var(--teal)">≋</div><h3>'+esc(ev.b[0])+'</h3><p>'+esc(ev.b[1])+'</p></div>'
+   +'</div></div></div>';
+  const done=fn=>()=>{const msg=fn();renderTop();
+    if(S.hp<=0){gameOver(false);return}
+    toast(esc(msg));setTimeout(showMap,650)};
+  $('#eva').onclick=done(ev.a[2]);$('#evb').onclick=done(ev.b[2]);
+}
+/* ============ combat ============ */
+let pendingFx=null;
+function startCombat(key,elite){
+  const base=ENEMIES[key],floor=Math.max(0,S.floor);
+  const hpScale=key==='whale'?0.92:0.94+floor*0.05;
+  const C=S.combat={
+    key,elite:!!elite,boss:key==='whale',
+    e:{name:base.n,sub:base.sub,art:base.art,hp:Math.round(base.hp*hpScale),maxhp:Math.round(base.hp*hpScale),
+       block:0,str:floor>=6&&!elite?1:0,weak:0,vuln:0,poison:0,
+       wheel:base.wheel.map(w=>({k:w.k,v:w.v+(w.k==='atk'||w.k==='heavy'?Math.floor(floor/3):0)})),
+       slot:ri(0,5)},
+    draw:shuffle(S.deck.map(c=>({id:c.id,uid:c.uid,up:c.up}))),hand:[],discard:[],exhaust:[],
+    energy:3,block:S.relics.includes('anchorR')?9:0,str:0,thorns:S.relics.includes('barnR')?3:0,
+    turn:1,playedThisFight:0,nextEnergyPenalty:0,over:false,wheelSteps:0,
+    log:'',
+  };
+  C.log='The wheel stops on <b>'+intentLabel()+'</b>. Every card you play turns it.';
+  C.energy+=S.relics.includes('pearl')?1:0;
+  drawCards(5+(S.relics.includes('compass')?1:0));
+  renderTop();renderCombat();
+}
+function curIntent(C){C=C||S.combat;return C.e.wheel[C.e.slot]}
+function intentValue(it,C){
+  C=C||S.combat;let v=it.v;
+  if(it.k==='atk'||it.k==='heavy'){v+=C.e.str;if(C.e.weak>0)v=Math.floor(v*0.75)}
+  return v;
+}
+function secondaryHit(it,C){
+  /* no free turns: non-attack intents still bite a little */
+  C=C||S.combat;
+  if(it.k==='guard')return Math.floor(it.v*0.3)+C.e.str;
+  if(it.k==='charge')return 3+C.e.str;
+  if(it.k==='hex'||it.k==='mend')return 2+C.e.str;
+  return 0;
+}
+function intentLabel(it,C){
+  C=C||S.combat;it=it||curIntent(C);const m=INTENT_META[it.k],v=intentValue(it,C);
+  if(it.k==='atk'||it.k==='heavy')return m.lab+' '+v;
+  if(it.k==='guard')return 'GUARD +'+v+' · HIT '+secondaryHit(it,C);
+  if(it.k==='charge')return 'CHARGE +'+v+' · HIT '+secondaryHit(it,C);
+  if(it.k==='hex')return 'HEX −1E · HIT '+secondaryHit(it,C);
+  return 'MEND '+v+' · HIT '+secondaryHit(it,C);
+}
+function drawCards(n){
+  const C=S.combat;
+  for(let i=0;i<n;i++){
+    if(!C.draw.length){if(!C.discard.length)return;C.draw=shuffle(C.discard);C.discard=[]}
+    if(C.hand.length>=10){C.discard.push(C.draw.pop())}
+    else C.hand.push(C.draw.pop());
+  }
+}
+function hurtEnemy(amount,src){
+  const C=S.combat,e=C.e;let dmg=amount;
+  if(e.vuln>0)dmg=Math.floor(dmg*1.5);
+  const blocked=Math.min(e.block,dmg);e.block-=blocked;dmg-=blocked;e.hp-=dmg;
+  pendingFx={enemyDmg:dmg,blocked};
+  if(dmg>0)sfx.hit();else sfx.block();
+  return dmg;
+}
+function hurtPlayer(amount){
+  const C=S.combat;const blocked=Math.min(C.block,amount);C.block-=blocked;
+  const dmg=amount-blocked;S.hp-=dmg;
+  pendingFx={playerDmg:dmg,blocked};
+  if(dmg>0)sfx.hurt();else sfx.block();
+  return dmg;
+}
+function playCard(idx){
+  const C=S.combat;if(!C||C.over)return;
+  const card=C.hand[idx];if(!card)return;
+  const d=CARDS[card.id];
+  if(C.energy<d.c){toast('Not enough <b>Energy</b>');return}
+  C.energy-=d.c;C.hand.splice(idx,1);S.cardsPlayed++;
+  const val=cardVal(card);let dealt=0;
+  if(d.dmg!==undefined){
+    const hits=d.hits||1;
+    for(let h=0;h<hits;h++){
+      let base=val+(d.rand?ri(0,d.rand):0)+C.str;
+      dealt+=hurtEnemy(base,card);
+      if(C.e.hp<=0)break;
+    }
+  }
+  if(d.blk)C.block+=val===undefined?d.blk:(d.dmg!==undefined?d.blk:val);
+  if(d.weak)C.e.weak+=d.weak;
+  if(d.vuln)C.e.vuln+=d.vuln;
+  if(d.poison)C.e.poison+=d.poison;
+  if(d.str)C.str+=val;
+  if(d.thorns)C.thorns+=val;
+  if(d.heal)S.hp=Math.min(S.maxhp,S.hp+val);
+  if(d.energy)C.energy+=d.energy;
+  if(d.draw)drawCards(d.draw);
+  (d.exhaust?C.exhaust:C.discard).push(card);
+  /* THE MECHANISM: playing the card turns the wheel */
+  let turn=d.turn;
+  if(C.playedThisFight===0&&S.relics.includes('hookR')&&turn!==0){turn=0;C.log='Lucky Hook: the wheel <b>holds still</b> for your first card.'}
+  C.playedThisFight++;
+  if(turn!==0){C.e.slot=((C.e.slot+turn)%6+6)%6;sfx.wheel();
+    C.wheelSteps+=Math.abs(turn);
+    while(C.wheelSteps>=6){C.wheelSteps-=6;C.e.str+=1;
+      toast('☾ The moon waxes: enemy <b>+1 Strength</b>')}}
+  if(d.dmg!==undefined)C.log='<b>'+esc(d.n)+'</b> deals '+dealt+'. The wheel now shows <b>'+intentLabel()+'</b>.';
+  else C.log='<b>'+esc(d.n)+'</b> played. The wheel now shows <b>'+intentLabel()+'</b>.';
+  sfx.play();renderTop();
+  if(C.e.hp<=0){winCombat();return}
+  renderCombat();
+}
+function endTurn(){
+  const C=S.combat;if(!C||C.over)return;
+  C.discard.push(...C.hand);C.hand=[];S.turns++;
+  const e=C.e,it=curIntent(C),v=intentValue(it,C);
+  if(e.poison>0){e.hp-=e.poison;C.log='Poison bites for <b>'+e.poison+'</b>.';e.poison=Math.max(0,e.poison-1);
+    if(e.hp<=0){renderCombat();setTimeout(winCombat,650);return}}
+  let msg='';
+  if(it.k==='atk'||it.k==='heavy'){
+    const dmg=hurtPlayer(v);msg=e.name+' uses <b>'+intentLabel(it,C)+'</b> — you take '+dmg+'.';
+    if(C.thorns>0&&e.hp>0){e.hp-=C.thorns;msg+=' Thorns reflect '+C.thorns+'.'}
+  }else{
+    const bite=secondaryHit(it,C);
+    if(it.k==='guard'){e.block+=v;msg=e.name+' guards for <b>'+v+' Block</b> and bites for '+hurtPlayer(bite)+'.'}
+    else if(it.k==='charge'){msg=e.name+' charges (<b>+'+v+' Strength</b>) and bites for '+hurtPlayer(bite)+'.';e.str+=v}
+    else if(it.k==='hex'){C.nextEnergyPenalty=1;msg='Hexed: <b>−1 Energy</b> next turn, and a bite for '+hurtPlayer(bite)+'.'}
+    else if(it.k==='mend'){e.hp=Math.min(e.maxhp,e.hp+v);msg=e.name+' mends <b>'+v+' HP</b> and bites for '+hurtPlayer(bite)+'.'}
+    if(C.thorns>0&&e.hp>0){e.hp-=C.thorns;msg+=' Thorns reflect '+C.thorns+'.'}
+  }
+  if(e.weak>0)e.weak--;if(e.vuln>0)e.vuln--;
+  e.slot=(e.slot+1)%6; /* the moon moves on its own */
+  C.turn++;C.block=0;C.energy=Math.max(0,3-C.nextEnergyPenalty);C.nextEnergyPenalty=0;
+  drawCards(5);
+  C.log=msg+' Next intent: <b>'+intentLabel()+'</b>.';
+  renderTop();
+  if(S.hp<=0){renderCombat();setTimeout(()=>gameOver(false),700);return}
+  if(e.hp<=0){renderCombat();setTimeout(winCombat,650);return}
+  renderCombat();
+}
+function winCombat(){
+  const C=S.combat;if(C.over)return;C.over=true;S.kills++;
+  sfx.win();renderCombat();
+  const gold=C.boss?0:C.elite?ri(42,55):ri(17,30);
+  S.gold+=gold;
+  setTimeout(()=>{
+    if(C.boss){gameOver(true);return}
+    showReward(gold,C.elite);
+  },950);
+}
+function gameOver(won){
+  S.over=true;S.won=won;renderTop();
+  const score=S.kills*100+S.floor*60+S.gold+(won?500:0)+Math.max(0,S.hp)*2;
+  const rank=won?(S.hp>=35?'S':S.hp>=18?'A':'B'):(S.floor>=6?'C':S.floor>=3?'D':'E');
+  overlay('<div class="kicker">'+(won?'The tide is yours':'The moon keeps your deck')+'</div>'
+   +'<h2>'+(won?'THE WHALE FALLS':'DROWNED ON FLOOR '+(S.floor+1))+'</h2>'
+   +'<p>'+(won?'The Moon Whale rolls belly-up, and every wheel in the harbour stops turning. You deal the last card face-down, for luck.'
+             :'The wheel stops on a number you did not choose. The dealer shuffles you back into the sea.')+'</p>'
+   +'<p style="margin-top:16px;font-size:19px">Rank <b style="font-family:Playfair,serif;font-size:34px;color:var(--brick)">'+rank+'</b>'
+   +' &nbsp;·&nbsp; Score <b>'+score+'</b> &nbsp;·&nbsp; Kills '+S.kills+' &nbsp;·&nbsp; Cards played '+S.cardsPlayed+' &nbsp;·&nbsp; Deck '+S.deck.length+'</p>'
+   +'<div style="margin-top:24px"><button class="btn" id="againbtn">New run ↻</button></div>');
+  $('#againbtn').onclick=()=>{closeOverlay();seed=(Math.random()*1e9)|0;newRun()};
+}
+function chipsHTML(list){return '<div class="chips">'+list.filter(Boolean).map(c=>'<span class="chip '+c[1]+'">'+c[0]+'</span>').join('')+'</div>'}
+function renderCombat(){
+  const C=S.combat,e=C.e,it=curIntent(C);
+  const segs=e.wheel.map((w,i)=>{
+    const off=(i-e.slot)*-60,rad=off*Math.PI/180;
+    const x=108+84*Math.sin(rad),y=108-84*Math.cos(rad);
+    const cls=(w.k==='atk'||w.k==='heavy')?'atk':(w.k==='guard'||w.k==='mend')?'safe':'buff';
+    const cur=i===e.slot;
+    return '<div class="seg '+cls+'" style="left:'+x+'px;top:'+y+'px;transition:left .55s cubic-bezier(.2,1.3,.36,1),top .55s cubic-bezier(.2,1.3,.36,1);'
+      +(cur?'background:var(--ink);color:var(--gold);border-color:var(--gold);transform:scale(1.18);z-index:2;box-shadow:0 8px 18px rgba(27,21,16,.4)':'opacity:.88')+'">'
+      +'<span class="ic">'+INTENT_META[w.k].ic+'</span><span class="vl">'+(w.k==='hex'?'−1E':intentValue(w,C))+'</span></div>';
+  }).join('');
+  const n=C.hand.length;
+  const hand=C.hand.map((c,i)=>{
+    const d=CARDS[c.id],rot=(i-(n-1)/2)*2.1,lift=Math.abs(i-(n-1)/2)*5;
+    return cardHTML(c,{unplayable:C.energy<d.c,attrs:' data-play="'+i+'"',
+      style:'transform:rotate('+rot+'deg) translateY('+lift+'px);z-index:'+(i+1)});
+  }).join('');
+  $('#app').innerHTML='<div class="screen on" id="scr-combat"><div class="moonbg"></div><div class="sealines"></div>'
+   +'<svg style="position:absolute;left:0;right:0;bottom:214px;width:1280px;height:150px;z-index:1" viewBox="0 0 1280 150">'
+   +'<path d="M0 118 q60 -14 120 0 t120 0 t120 0 t120 0 t120 0 t120 0 t120 0 t120 0 t120 0 t120 0 t120 0" fill="none" stroke="#2E6E6A" stroke-width="3" opacity=".45"/>'
+   +'<path d="M0 136 q60 -12 120 0 t120 0 t120 0 t120 0 t120 0 t120 0 t120 0 t120 0 t120 0 t120 0 t120 0" fill="none" stroke="#1B1510" stroke-width="2.5" opacity=".3"/>'
+   +'<path d="M452 96 l14 -34 l14 34 Z M466 62 v34" fill="#1B1510" opacity=".55"/><path d="M438 100 h72 l-12 14 h-48Z" fill="#B23A2E" opacity=".75"/>'
+   +'<path d="M812 84 l11 -26 l11 26Z M800 88 h56 l-10 11 h-38Z" fill="#1B1510" opacity=".4"/>'
+   +'<path d="M560 34 q8 -9 16 0 q8 -9 16 0 M700 22 q7 -8 14 0 q7 -8 14 0 M392 52 q6 -7 12 0 q6 -7 12 0" fill="none" stroke="#1B1510" stroke-width="2.6" opacity=".55"/></svg>'
+   +'<div id="wheelbox"><div id="wheelwrap"><div id="wheelring"></div><div id="pointer"></div>'+segs
+   +'<div id="wheelcenter"><span class="lab">ENEMY INTENT</span><span class="big">'+intentLabel(it,C)+'</span>'
+   +'<span class="sub">'+(it.k==='atk'||it.k==='heavy'?'if you end your turn':it.k==='guard'?'the smallest bite — take it':it.k==='charge'?'it grows stronger':it.k==='hex'?'lose energy next turn':'it heals itself')+'</span></div></div>'
+   +'<div id="wheelcap">↻ EVERY CARD TURNS THE WHEEL<small>every slot bites — land on the smallest bite</small></div></div>'
+   +'<div class="fighter" id="playerFig">'+ART.dealer
+   +'<div class="nameplate">THE DEALER<small>turn '+C.turn+' · floor '+(S.floor+1)+'</small></div>'
+   +chipsHTML([C.block>0&&['▦ '+C.block+' Block','blk'],C.str>0&&['▲ +'+C.str+' Strength','good'],C.thorns>0&&['✿ '+C.thorns+' Thorns','good']])
+   +'</div>'
+   +'<div class="fighter" id="enemyFig">'+ART[e.art]
+   +'<div class="nameplate">'+esc(e.name)+'<small>'+esc(e.sub)+'</small></div>'
+   +'<div class="ebar"><i style="width:'+Math.max(0,e.hp/e.maxhp*100)+'%"></i><span>'+Math.max(0,e.hp)+' / '+e.maxhp+' HP</span></div>'
+   +chipsHTML([e.block>0&&['▦ '+e.block+' Block','blk'],e.str>0&&['▲ +'+e.str+' Strength','bad'],e.weak>0&&['Weak '+e.weak,'good'],e.vuln>0&&['Vulnerable '+e.vuln,'good'],e.poison>0&&['Poison '+e.poison,'good'],['☾ Moon waxes '+C.wheelSteps+'/6','']])
+   +'</div>'
+   +'<div id="log">'+C.log+'</div>'
+   +'<div id="handzone">'
+   +'<div id="energy"><div class="orb">'+C.energy+'/3</div><small>ENERGY</small></div>'
+   +'<div class="pile" id="drawpile"><div class="stack">☾</div><small>DRAW '+C.draw.length+'</small></div>'
+   +'<div id="hand">'+hand+'</div>'
+   +'<div class="pile" id="discardpile"><div class="stack" style="background:repeating-linear-gradient(45deg,#6E6252 0 8px,#57493A 8px 16px)">✕</div><small>DISCARD '+C.discard.length+'</small></div>'
+   +'<button id="endturn">END TURN<small>enemy: '+intentLabel(it,C)+'</small></button>'
+   +'</div></div>';
+  document.querySelectorAll('[data-play]').forEach(el=>el.onclick=()=>playCard(+el.dataset.play));
+  $('#endturn').onclick=endTurn;
+  const showPile=(title,cards)=>overlay('<h2>'+title+' ('+cards.length+')</h2>'
+    +'<div class="deckgrid" style="margin-top:14px">'+cards.map(c=>cardHTML(c,{mini:true})).join('')+'</div>'
+    +'<div style="margin-top:20px"><button class="btn" onclick="closeOverlay()">Close</button></div>');
+  $('#drawpile').onclick=()=>showPile('Draw pile',C.draw);
+  $('#discardpile').onclick=()=>showPile('Discard pile',C.discard);
+  if(pendingFx){
+    const fx=pendingFx;pendingFx=null;
+    if(fx.enemyDmg!==undefined){
+      const f=$('#enemyFig');f.classList.add('shaking','hurt');$('#playerFig').classList.add('lunging');
+      floatNum(920,190,fx.enemyDmg>0?'-'+fx.enemyDmg:'BLOCKED',fx.enemyDmg>0?'':'good');
+    }
+    if(fx.playerDmg!==undefined){
+      const f=$('#playerFig');f.classList.add('shaking','hurt');$('#enemyFig').classList.add('lunging');
+      floatNum(300,190,fx.playerDmg>0?'-'+fx.playerDmg:'BLOCKED',fx.playerDmg>0?'':'good');
+    }
+  }
+}
+/* ============ input / boot / screenshot states ============ */
+$('#mutebtn').onclick=()=>{muted=!muted;$('#mutebtn').textContent=muted?'✕':'♪'};
+$('#restartbtn').onclick=()=>{closeOverlay();seed=(Math.random()*1e9)|0;newRun()};
+$('#overlay').addEventListener('click',ev=>{if(ev.target.id==='overlay')closeOverlay()});
+addEventListener('keydown',ev=>{
+  if(ev.key==='m'||ev.key==='M')$('#mutebtn').click();
+  if(ev.key==='r'||ev.key==='R')$('#restartbtn').click();
+  if(!S||!S.combat||S.combat.over)return;
+  if(ev.key>='1'&&ev.key<='9')playCard(+ev.key-1);
+  if(ev.key===' '||ev.key==='e'||ev.key==='E'){ev.preventDefault();endTurn()}
+});
+function shotState(kind){
+  /* deterministic mid-run states for the submission screenshots */
+  S.hp=47;S.gold=86;S.relics=['compass','anchorR'];
+  S.deck=['cut','cut','cut','wall','wall','hook','ebb','still','salt','flurry','second','read'].map(mkCard);
+  S.deck[6].up=true;
+  if(kind==='map'){
+    S.pos=S.map[2][1];S.floor=2;
+    S.map[0][1].done=true;S.map[1][1].done=true;S.map[2][1].done=true;
+    if(!S.map[2][1].next.length)S.map[2][1].next=[0,1,2];
+    renderTop();showMap();return;
+  }
+  if(kind==='reward'){S.floor=3;renderTop();showReward(26,false);return}
+  if(kind==='boss'){
+    S.floor=8;S.hp=39;S.relics=['compass','anchorR','pearl','barnR'];
+    S.deck.push(mkCard('drown'),mkCard('fullmoon'),mkCard('anchor'));
+    startCombat('whale',true);
+    const C=S.combat;C.e.hp=74;C.e.slot=2;C.energy=2;C.block=8;C.thorns=3;
+    C.hand=['fullmoon','still','cut','ebb','wall'].map(mkCard);
+    C.log='The pointer sits on <b>HEAVY 25</b>. One card turns it to CHARGE — two cards land on the next strike.';
+    renderTop();renderCombat();return;
+  }
+  /* default combat cover shot */
+  S.floor=2;startCombat('eel',false);
+  const C=S.combat;C.e.hp=21;C.e.slot=5;C.energy=2;C.block=5;C.turn=3;
+  C.hand=['cut','still','ebb','salt','hook'].map(mkCard);
+  C.discard=[mkCard('wall'),mkCard('cut')];
+  C.log='Intent: <b>HEAVY 13</b>. Play one card to turn it to STRIKE 5 — or <b>Still Water</b> and hold the wheel.';
+  renderTop();renderCombat();
+  setTimeout(()=>floatNum(930,170,'-9',''),60);
+}
+newRun();
+const shot=qs.get('shot');
+if(shot)shotState(shot);
+</script>
+</body>
+</html>
