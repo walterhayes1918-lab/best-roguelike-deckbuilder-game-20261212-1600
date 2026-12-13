@@ -208,6 +208,32 @@ button{font-family:Inter,sans-serif;cursor:pointer}
 .sheet p{font-size:16px;line-height:1.55;color:#3A3126}
 #toast{position:absolute;left:50%;top:76px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:11px 26px;font-weight:800;z-index:60;display:none;letter-spacing:.04em}
 #toast b{color:var(--gold)}
+/* polish layer: danger vignette, gulls, rarity, deck viewer */
+#stage.lowhp:after{content:"";position:absolute;inset:0;pointer-events:none;z-index:41;
+  box-shadow:inset 0 0 90px rgba(178,58,46,.55);animation:lowpulse 1.1s infinite alternate}
+@keyframes lowpulse{from{opacity:.45}to{opacity:1}}
+.gull{position:absolute;z-index:2;color:rgba(27,21,16,.55);font-weight:900;pointer-events:none;
+  animation:gulldrift linear infinite}
+@keyframes gulldrift{from{transform:translateX(-60px) translateY(0)}50%{transform:translateX(640px) translateY(-16px)}
+  to{transform:translateX(1340px) translateY(4px)}}
+.card .rarity{position:absolute;left:50%;transform:translateX(-50%);bottom:22px;z-index:2;
+  font-size:9px;font-weight:900;letter-spacing:.24em;padding:2px 8px;border:1.5px solid var(--ink);
+  background:var(--paper);color:var(--mut);text-transform:uppercase;white-space:nowrap}
+.card .rarity.rare{background:var(--gold);color:#241A05}
+.card .rarity.wheel{background:var(--teal);color:#fff;border-color:var(--teal)}
+#deckstat{cursor:pointer}
+#deckstat:hover{color:var(--gold)}
+.statstrip{display:flex;gap:26px;justify-content:center;margin-top:14px;font-weight:800;color:#4A3F30}
+.statstrip b{color:var(--brick);font-family:Playfair,serif;font-size:19px}
+.intenttrail{display:flex;gap:5px;justify-content:center;margin-top:7px}
+.intenttrail span{width:22px;height:22px;border:1.5px solid var(--ink);border-radius:50%;
+  display:grid;place-items:center;font-size:11px;font-weight:900;background:#FDF9EE;color:var(--mut)}
+.intenttrail span.now{background:var(--ink);color:var(--gold);border-color:var(--gold)}
+.intenttrail span.next{background:var(--gold);color:var(--ink)}
+.dmgprev{color:#F6D98A}
+.sheet .decknote{max-width:760px;margin:0 auto}
+.kbd{display:inline-block;border:1.5px solid var(--ink);border-bottom-width:3px;padding:0 7px;
+  font-weight:900;font-size:12px;background:#FDF9EE}
 </style>
 </head>
 <body>
@@ -216,9 +242,10 @@ button{font-family:Inter,sans-serif;cursor:pointer}
     <div class="ttl">THE DEALER'S <b>MOON</b></div>
     <div class="stat"><small>HP</small><div class="hpbar"><i id="tophpbar"></i></div><span id="tophp">60/60</span></div>
     <div class="stat"><small>Gold</small><span id="topgold">◉ 0</span></div>
-    <div class="stat"><small>Deck</small><span id="topdeck">10</span></div>
+    <div class="stat" id="deckstat" title="View your deck"><small>Deck</small><span id="topdeck">10</span></div>
     <div class="stat"><small>Floor</small><span id="topfloor">—</span></div>
     <div id="relics"></div>
+    <button class="iconbtn" id="helpbtn" title="How to play (?)">?</button>
     <button class="iconbtn" id="mutebtn" title="Sound (M)">♪</button>
     <button class="iconbtn" id="restartbtn" title="New run (R)">↻</button>
   </div>
@@ -433,6 +460,7 @@ function genMap(){
   return rows;
 }
 function renderTop(){
+  if(typeof syncDanger==='function'&&S)syncDanger();
   $('#tophp').textContent=Math.max(0,S.hp)+'/'+S.maxhp;
   $('#tophpbar').style.width=Math.max(0,S.hp/S.maxhp*100)+'%';
   $('#topgold').textContent='◉ '+S.gold;
@@ -464,6 +492,7 @@ function cardHTML(c,opts){
    +'<div class="cname">'+esc(d.n)+(c.up?' +':'')+'</div>'
    +'<div class="cart">'+d.g+'</div>'
    +'<div class="ctext">'+d.txt(cardVal(c))+'</div>'
+   +(opts.big?'<div class="rarity '+rarityOf(c).cls+'">'+rarityOf(c).lab+'</div>':'')
    +'<div class="ctype">'+d.t+(d.exhaust?' · exhaust':'')+'</div></div>';
 }
 function floatNum(x,y,txt,cls){
@@ -553,6 +582,7 @@ function showMap(){
   $('#app').innerHTML='<div class="screen on" id="scr-map"><div class="moonbg"></div>'
    +'<h2>The Climb to the Moon</h2><div class="sub">Choose your next room — gold rooms are open</div>'
    +'<svg id="mapsvg" width="'+W+'" height="'+H+'">'+bands+edges+nodes+'</svg>'
+   +'<div style="position:absolute;bottom:52px;left:0;right:0">'+runStatsHTML()+'</div>'
    +'<div class="maplegend"><b>⚔</b> battle &nbsp; <b>♛</b> elite (relic) &nbsp; <b>☾</b> rest / upgrade &nbsp; <b>◉</b> shop &nbsp; <b>?</b> event &nbsp; <b>✦</b> relic &nbsp;·&nbsp; deck '+S.deck.length+' cards · HP '+S.hp+'/'+S.maxhp+'</div></div>';
   document.querySelectorAll('.node.avail').forEach(el=>el.onclick=()=>{
     const n=S.map[+el.dataset.r].find(x=>x.c===+el.dataset.c);enterNode(n);
@@ -869,6 +899,115 @@ function gameOver(won){
   $('#againbtn').onclick=()=>{closeOverlay();seed=(Math.random()*1e9)|0;newRun()};
 }
 function chipsHTML(list){return '<div class="chips">'+list.filter(Boolean).map(c=>'<span class="chip '+c[1]+'">'+c[0]+'</span>').join('')+'</div>'}
+/* ---- polish layer: previews, rarity, deck viewer, ambience ---- */
+function rarityOf(card){
+  const d=CARDS[card.id];
+  if(d.turn!==1)return{lab:'Wheel card',cls:'wheel'};
+  if(d.c>=2||d.exhaust)return{lab:'Rare',cls:'rare'};
+  return{lab:'Common',cls:''};
+}
+function damagePreview(card,C){
+  /* what this card does to the enemy right now, block and statuses included */
+  const d=CARDS[card.id],parts=[];
+  if(d.dmg!==undefined){
+    const hits=d.hits||1;
+    let per=cardVal(card)+C.str;
+    if(d.rand)parts.push('deals <span class="dmgprev">'+per+'–'+(per+d.rand)+'</span>');
+    else{
+      let total=per*hits;
+      if(C.e.vuln>0)total=Math.floor(per*1.5)*hits;
+      const through=Math.max(0,total-C.e.block);
+      parts.push('deals <span class="dmgprev">'+through+'</span>'+(C.e.block?' after Block':''));
+      if(through>=C.e.hp)parts.push('<span class="dmgprev">LETHAL</span>');
+    }
+  }
+  if(d.blk)parts.push('gains <span class="dmgprev">'+(d.dmg!==undefined?d.blk:cardVal(card))+' Block</span>');
+  if(d.heal)parts.push('heals <span class="dmgprev">'+cardVal(card)+'</span>');
+  if(d.draw)parts.push('draws <span class="dmgprev">'+d.draw+'</span>');
+  if(d.energy)parts.push('gains <span class="dmgprev">1 Energy</span>');
+  if(d.weak)parts.push('applies <span class="dmgprev">Weak</span>');
+  if(d.vuln)parts.push('applies <span class="dmgprev">Vulnerable</span>');
+  if(d.poison)parts.push('applies <span class="dmgprev">'+d.poison+' Poison</span>');
+  if(d.str)parts.push('gains <span class="dmgprev">+'+cardVal(card)+' Strength</span>');
+  if(d.thorns)parts.push('gains <span class="dmgprev">'+cardVal(card)+' Thorns</span>');
+  return parts.join(' · ');
+}
+function intentTrailHTML(C){
+  /* the six slots in order, current and next-card landing marked */
+  let html='<div class="intenttrail" title="The wheel in order">';
+  for(let i=0;i<6;i++){
+    const w=C.e.wheel[i];
+    const cls=i===C.e.slot?'now':(previewSlot===i?'next':'');
+    html+='<span class="'+cls+'">'+INTENT_META[w.k].ic+'</span>';
+  }
+  return html+'</div>';
+}
+function gullsHTML(){
+  /* slow harbour gulls drifting over the combat backdrop */
+  return '<div class="gull" style="top:96px;left:0;font-size:17px;animation-duration:47s">⌒⌒</div>'
+    +'<div class="gull" style="top:138px;left:0;font-size:13px;animation-duration:63s;animation-delay:-29s">⌒⌒</div>'
+    +'<div class="gull" style="top:70px;left:0;font-size:11px;animation-duration:81s;animation-delay:-52s">⌒</div>';
+}
+function deckCounts(){
+  const counts={atk:0,skill:0,power:0,wheel:0,up:0};
+  for(const c of S.deck){
+    counts[CARDS[c.id].t]++;
+    if(CARDS[c.id].turn!==1)counts.wheel++;
+    if(c.up)counts.up++;
+  }
+  return counts;
+}
+function showDeckViewer(){
+  const counts=deckCounts();
+  const sorted=S.deck.slice().sort((a,b)=>
+    CARDS[a.id].c-CARDS[b.id].c||CARDS[a.id].n.localeCompare(CARDS[b.id].n));
+  overlay('<div class="kicker">Your deck</div><h2>'+S.deck.length+' cards</h2>'
+    +'<p class="decknote">'+counts.atk+' attacks · '+counts.skill+' skills · '
+    +counts.power+' powers · <b>'+counts.wheel+' wheel cards</b> (turn ≠ +1) · '
+    +counts.up+' upgraded. A lean deck with enough wheel cards controls the pointer.</p>'
+    +'<div class="deckgrid" style="margin-top:16px">'
+    +sorted.map(c=>cardHTML(c,{mini:true})).join('')+'</div>'
+    +'<div style="margin-top:20px"><button class="btn" onclick="closeOverlay()">Close</button></div>');
+}
+function runStatsHTML(){
+  return '<div class="statstrip">'
+    +'<span>Kills <b>'+S.kills+'</b></span>'
+    +'<span>Cards played <b>'+S.cardsPlayed+'</b></span>'
+    +'<span>Turns <b>'+S.turns+'</b></span>'
+    +'<span>Deck <b>'+S.deck.length+'</b></span>'
+    +'<span>Relics <b>'+S.relics.length+'</b></span></div>';
+}
+function syncDanger(){
+  /* red vignette when one heavy hit could end the run */
+  const stage=$('#stage');
+  if(!stage)return;
+  stage.classList.toggle('lowhp',S.hp>0&&S.hp<=15);
+}
+function showHelp(){
+  overlay('<div class="kicker">How to play</div><h2>Read the wheel</h2>'
+    +'<p class="decknote">The pointer shows the enemy intent for the end of your turn. '
+    +'Every card you play turns the wheel by its own step: most cards turn <b>+1</b>, '
+    +'Moonhook <b>+2</b>, Full Moon <b>+3</b>, Ebb <b>−1</b>, and Still Water <b>holds it</b>. '
+    +'Hover any card and the gold slot previews exactly where the pointer will land, '
+    +'with the damage that card deals right now.</p>'
+    +'<p class="decknote" style="margin-top:12px">No intent is free: guards, charges, hexes '
+    +'and mends all bite a little, and every six wheel-steps the moon waxes and the enemy '
+    +'gains Strength. Land on the smallest bite, not the prettiest slot.</p>'
+    +'<p style="margin-top:16px"><span class="kbd">1</span>–<span class="kbd">9</span> play a card '
+    +'&nbsp; <span class="kbd">Space</span> end turn &nbsp; <span class="kbd">M</span> sound '
+    +'&nbsp; <span class="kbd">R</span> new run &nbsp; <span class="kbd">?</span> this help</p>'
+    +'<p class="decknote" style="margin-top:12px">Climb nine floors through the Shallows, '
+    +'the Reef and Moonfall. Draft after fights, rest or upgrade at campfires, buy and '
+    +'remove cards at shops, take relics from elites — then kill the Moon Whale. '
+    +'Click <b>Deck</b> in the top bar any time to inspect your build.</p>'
+    +'<div style="margin-top:22px"><button class="btn" onclick="closeOverlay()">Back to the tide</button></div>');
+}
+function bindHelpKeys(){
+  addEventListener('keydown',ev=>{
+    if(ev.key==='?'||ev.key==='h'||ev.key==='H')showHelp();
+    if(ev.key==='Escape')closeOverlay();
+  });
+}
 const COACH=[
  'That wheel is the enemy\'s <b>next move</b>. The pointer at the top is what happens when you end your turn.',
  '<b>Hover any card</b> — the gold slot shows where the pointer lands if you play it. Every card turns the wheel one step.',
@@ -893,8 +1032,10 @@ function applyPreview(card){
     +'<span class="big'+(lab.length>10?' long':'')+'">'+lab+'</span><span class="sub">play '+esc(CARDS[card.id].n)+' · not '+intentLabel()+'</span>';
   const bar=$('#previewbar');
   bar.style.display='block';
-  bar.innerHTML=turn===0?'☾ <b>'+esc(CARDS[card.id].n)+'</b> holds the wheel — intent stays <b>'+intentLabel(after,C)+'</b>'
-    :'↻ <b>'+esc(CARDS[card.id].n)+'</b> turns the wheel '+(turn>0?'+':'')+turn+' → intent becomes <b>'+intentLabel(after,C)+'</b>';
+  const effect=damagePreview(card,C);
+  bar.innerHTML=(turn===0?'☾ <b>'+esc(CARDS[card.id].n)+'</b> holds the wheel — intent stays <b>'+intentLabel(after,C)+'</b>'
+    :'↻ <b>'+esc(CARDS[card.id].n)+'</b> turns the wheel '+(turn>0?'+':'')+turn+' → intent becomes <b>'+intentLabel(after,C)+'</b>')
+    +(effect?' &nbsp;·&nbsp; '+effect:'');
   const et=$('#endturn small');if(et)et.textContent='enemy: '+intentLabel(after,C);
 }
 function clearPreview(){
@@ -930,7 +1071,7 @@ function renderCombat(){
   const band=bandOf(Math.max(0,S.floor));
   const previewAfter=previewSlot!==null?e.wheel[previewSlot]:null;
   $('#app').innerHTML='<div class="screen on band'+band+'" id="scr-combat"><div class="moonbg"></div><div class="sealines"></div>'
-   +'<div id="bandtag">Floor '+(S.floor+1)+' · <b>'+BANDS[band].lab+'</b></div>'
+   +'<div id="bandtag">Floor '+(S.floor+1)+' · <b>'+BANDS[band].lab+'</b></div>'+gullsHTML()
    +'<svg style="position:absolute;left:0;right:0;bottom:214px;width:1280px;height:150px;z-index:1" viewBox="0 0 1280 150">'
    +'<path d="M0 118 q60 -14 120 0 t120 0 t120 0 t120 0 t120 0 t120 0 t120 0 t120 0 t120 0 t120 0 t120 0" fill="none" stroke="#2E6E6A" stroke-width="3" opacity=".45"/>'
    +'<path d="M0 136 q60 -12 120 0 t120 0 t120 0 t120 0 t120 0 t120 0 t120 0 t120 0 t120 0 t120 0 t120 0" fill="none" stroke="#1B1510" stroke-width="2.5" opacity=".3"/>'
@@ -943,7 +1084,8 @@ function renderCombat(){
      ?' <span class="lab">PREVIEW</span><span class="big'+(intentLabel(previewAfter,C).length>10?' long':'')+'">'+intentLabel(previewAfter,C)+'</span><span class="sub">play '+esc(CARDS[previewCard.id].n)+' · not '+intentLabel(it,C)+'</span>'
      :'<span class="lab">ENEMY INTENT</span><span class="big">'+intentLabel(it,C)+'</span><span class="sub">'+intentSub(it)+'</span>')
    +'</div></div>'
-   +'<div id="wheelcap">↻ EVERY CARD TURNS THE WHEEL<small>hover a card to preview · land on the smallest bite</small></div></div>'
+   +'<div id="wheelcap">↻ EVERY CARD TURNS THE WHEEL<small>hover a card to preview · land on the smallest bite</small></div>'
+   +intentTrailHTML(C)+'</div>'
    +'<div id="previewbar"'+(previewAfter?' style="display:block"':'')+'>'
    +(previewAfter&&previewCard?'↻ <b>'+esc(CARDS[previewCard.id].n)+'</b> turns the wheel '+(turnOf(previewCard,C)>0?'+':'')+turnOf(previewCard,C)+' → intent becomes <b>'+intentLabel(previewAfter,C)+'</b>':'')
    +'</div>'
@@ -1000,6 +1142,9 @@ function renderCombat(){
   }
 }
 /* input, boot, screenshot states */
+const helpBtn=$('#helpbtn');if(helpBtn)helpBtn.onclick=showHelp;
+bindHelpKeys();
+const deckStatEl=$('#deckstat');if(deckStatEl)deckStatEl.onclick=()=>{if(S)showDeckViewer()};
 $('#mutebtn').onclick=()=>{muted=!muted;$('#mutebtn').textContent=muted?'✕':'♪'};
 $('#restartbtn').onclick=()=>{closeOverlay();seed=(Math.random()*1e9)|0;newRun()};
 $('#overlay').addEventListener('click',ev=>{if(ev.target.id==='overlay')closeOverlay()});
