@@ -1,4 +1,5 @@
-// THE DEALER'S MOON — make.fun entry program.
+// THE DEALER'S MOON — make.fun entry program (polished build).
+// Every card turns the enemy intent wheel; hover previews where it lands.
 // Copies the static game and its screenshots into the output directory and
 // writes the dossier the scorer recomputes from exactly those files.
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

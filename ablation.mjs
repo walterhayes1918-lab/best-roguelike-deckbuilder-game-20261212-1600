@@ -22,7 +22,9 @@ const ENEMIES={
  eel:{hp:32,wheel:[I('atk',5),I('atk',10),I('guard',7),I('atk',5),I('hex',1),I('heavy',13)]},
  moth:{hp:30,wheel:[I('guard',7),I('atk',7),I('atk',7),I('charge',2),I('heavy',13),I('guard',7)]},
  golem:{hp:56,wheel:[I('atk',10),I('guard',9),I('atk',10),I('heavy',17),I('guard',9),I('charge',2)]},
+ jellyfish:{hp:40,wheel:[I('atk',6),I('hex',1),I('atk',9),I('mend',6),I('atk',6),I('heavy',14)]},
  siren:{hp:47,wheel:[I('hex',1),I('atk',8),I('mend',7),I('heavy',15),I('guard',7),I('atk',8)]},
+ knight:{hp:64,wheel:[I('guard',10),I('atk',11),I('charge',2),I('heavy',18),I('atk',11),I('guard',8)]},
  whale:{hp:128,wheel:[I('atk',14),I('guard',11),I('heavy',23),I('charge',3),I('atk',16),I('mend',10)]},
 };
 function intentCost(it,e,block){
@@ -40,9 +42,9 @@ function runOnce(seed,mode){
   const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
   let hp=60;const maxhp=60;
   let deck=['cut','cut','cut','cut','cut','wall','wall','wall','wall','hook'];
-  const floors=[['crab','eel','moth'],['crab','eel','moth'],['eel','moth','golem','siren'],
-    ['eel','moth','golem','siren'],['golem','siren','eel'],['golem','siren','eel'],
-    ['golem','siren'],['golem','siren','eel'],['whale']];
+  const floors=[['crab','eel','moth'],['crab','eel','moth'],['eel','jellyfish','golem','siren'],
+    ['eel','jellyfish','golem','siren'],['golem','siren','knight','jellyfish'],['golem','siren','knight','jellyfish'],
+    ['golem','siren','knight'],['golem','siren','knight','jellyfish'],['whale']];
   for(let floor=0;floor<9;floor++){
     if(floor===7)hp=Math.min(maxhp,hp+19); // rest floor
     const key=pick(floors[floor]),base=ENEMIES[key];

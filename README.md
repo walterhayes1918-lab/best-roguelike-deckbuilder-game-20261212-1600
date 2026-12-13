@@ -18,13 +18,18 @@ hold it perfectly still. The number of cards you play *is* the decision.
 ## How to play
 
 - **Goal:** climb the 9-floor branching map and kill **the Moon Whale**.
-- **Combat:** 3 Energy, draw 5, Block resets each turn. Click a card (or
-  press 1–9) to play it; **END TURN** (or Space) lets the enemy act on
-  whatever the pointer shows. Then the moon moves one step on its own.
+- **Combat:** 3 Energy, draw 5, Block resets each turn. **Hover a card to
+  preview** where the pointer lands before you commit; click (or press 1–9)
+  to play it — the card flies, the wheel ticks round, ink sparks fly.
+  **END TURN** (or Space) lets the enemy act on whatever the pointer shows.
+  Then the moon moves one step on its own. A three-step coach teaches the
+  first fight; the climb runs through three tides — the Shallows, the Reef,
+  and Moonfall — each with its own light and monsters.
 - **Deckbuilding:** draft 1 of 3 cards after every fight (or skip to stay
   lean), buy and remove cards at shops, rest or upgrade at campfires,
   choose relics from elites and treasure, gamble at events.
-- 22 cards, 7 enemies each with its own wheel, 7 relics, seeded runs
+- 22 cards, 9 enemies each with its own wheel (incl. the Glass Jelly and
+  the Tide Knight), 7 relics, seeded runs
   (`?seed=` in the URL), sound on/off with **M**, new run with **R**.
 
 ## Ablation (does the wheel decide outcomes?)
@@ -33,9 +38,9 @@ hold it perfectly still. The number of cards you play *is* the decision.
 
 | world | win rate |
 |---|---|
-| Wheel on, bot plans where the pointer lands | **40.4%** |
-| Wheel on, bot ignores the wheel | 0.5% |
-| Wheel removed (intent fixed, cards can't move it) | 24.8% |
+| Wheel on, bot plans where the pointer lands | **33.8%** |
+| Wheel on, bot ignores the wheel | 0.2% |
+| Wheel removed (intent fixed, cards can't move it) | 16.9% |
 
 Planning the wheel is the difference between winning and drowning.
 
